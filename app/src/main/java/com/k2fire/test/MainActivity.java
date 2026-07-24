@@ -24,16 +24,22 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 
 public class MainActivity extends Activity {
     private LinearLayout root;
     private LinearLayout tabBar;
     private LinearLayout content;
     private Button pongTab;
+    private Button breakerTab;
     private Button weatherTab;
+    private Button activeTab;
     private PongView pongView;
+    private BreakerView breakerView;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private static final int BG = Color.rgb(2, 6, 23);
@@ -41,6 +47,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(148, 163, 184);
     private static final int TEXT = Color.WHITE;
     private static final int ACCENT = Color.rgb(96, 165, 250);
+    private static final int FOCUS = Color.rgb(250, 204, 21);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,7 +64,7 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         TextView title = new TextView(this);
-        title.setText("K2 Fire Test");
+        title.setText("K2 Fire Arcade");
         title.setTextColor(TEXT);
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER_VERTICAL);
@@ -69,11 +76,14 @@ public class MainActivity extends Activity {
         root.addView(tabBar, new LinearLayout.LayoutParams(-1, 82));
 
         pongTab = makeTabButton("Pong");
-        weatherTab = makeTabButton("Parker 7-Day Weather");
+        breakerTab = makeTabButton("Forest / Ocean Breaker");
+        weatherTab = makeTabButton("Parker Weather");
         tabBar.addView(pongTab, new LinearLayout.LayoutParams(0, -1, 1));
-        tabBar.addView(weatherTab, new LinearLayout.LayoutParams(0, -1, 1));
+        tabBar.addView(breakerTab, new LinearLayout.LayoutParams(0, -1, 1.4f));
+        tabBar.addView(weatherTab, new LinearLayout.LayoutParams(0, -1, 1.15f));
 
         pongTab.setOnClickListener(v -> showPong());
+        breakerTab.setOnClickListener(v -> showBreaker());
         weatherTab.setOnClickListener(v -> showWeather());
 
         content = new LinearLayout(this);
@@ -82,44 +92,72 @@ public class MainActivity extends Activity {
     }
 
     private Button makeTabButton(String text) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextSize(20);
-        b.setAllCaps(false);
-        b.setTextColor(TEXT);
-        b.setBackgroundColor(CARD);
-        b.setPadding(16, 8, 16, 8);
-        return b;
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(18);
+        button.setAllCaps(false);
+        button.setTextColor(TEXT);
+        button.setBackgroundColor(CARD);
+        button.setPadding(12, 8, 12, 8);
+        button.setFocusable(true);
+        button.setOnFocusChangeListener((v, focused) -> refreshTabs());
+        return button;
     }
 
-    private void setActiveTab(Button active) {
-        pongTab.setBackgroundColor(active == pongTab ? ACCENT : CARD);
-        weatherTab.setBackgroundColor(active == weatherTab ? ACCENT : CARD);
-        pongTab.setTextColor(active == pongTab ? Color.rgb(2, 6, 23) : TEXT);
-        weatherTab.setTextColor(active == weatherTab ? Color.rgb(2, 6, 23) : TEXT);
+    private void refreshTabs() {
+        styleTab(pongTab);
+        styleTab(breakerTab);
+        styleTab(weatherTab);
+    }
+
+    private void styleTab(Button tab) {
+        boolean selected = tab == activeTab;
+        boolean focused = tab.isFocused();
+        tab.setBackgroundColor(focused ? FOCUS : (selected ? ACCENT : CARD));
+        tab.setTextColor((focused || selected) ? BG : TEXT);
+    }
+
+    private void setActiveTab(Button tab) {
+        activeTab = tab;
+        refreshTabs();
     }
 
     private void clearContent() {
         content.removeAllViews();
-        if (pongView != null) {
-            pongView.stopLoop();
-        }
+        if (pongView != null) pongView.stopLoop();
+        if (breakerView != null) breakerView.stopLoop();
+        pongView = null;
+        breakerView = null;
+    }
+
+    private TextView addHelper(String text) {
+        TextView helper = new TextView(this);
+        helper.setText(text);
+        helper.setTextColor(MUTED);
+        helper.setTextSize(17);
+        helper.setPadding(0, 0, 0, 6);
+        content.addView(helper, new LinearLayout.LayoutParams(-1, 40));
+        return helper;
     }
 
     private void showPong() {
         clearContent();
         setActiveTab(pongTab);
-
-        TextView helper = new TextView(this);
-        helper.setText("Remote controls: Up/Down moves your paddle • Select pauses/resumes • Back exits app");
-        helper.setTextColor(MUTED);
-        helper.setTextSize(18);
-        content.addView(helper, new LinearLayout.LayoutParams(-1, 38));
-
+        addHelper("Up/Down: move paddle  •  Select: pause  •  Back: return to tabs");
         pongView = new PongView(this);
         content.addView(pongView, new LinearLayout.LayoutParams(-1, 0, 1));
         pongView.requestFocus();
         pongView.startLoop();
+    }
+
+    private void showBreaker() {
+        clearContent();
+        setActiveTab(breakerTab);
+        addHelper("Left/Right: move paddle  •  Select: launch/pause  •  Up: change Forest/Ocean  •  Back: return to tabs");
+        breakerView = new BreakerView(this);
+        content.addView(breakerView, new LinearLayout.LayoutParams(-1, 0, 1));
+        breakerView.requestFocus();
+        breakerView.startLoop();
     }
 
     private void showWeather() {
@@ -127,11 +165,13 @@ public class MainActivity extends Activity {
         setActiveTab(weatherTab);
 
         TextView status = new TextView(this);
-        status.setText("Loading Parker, CO forecast from Open-Meteo...");
+        status.setText("Loading Parker, CO forecast from Open-Meteo...\nBack returns to the tabs.");
         status.setTextColor(TEXT);
         status.setTextSize(22);
         status.setPadding(0, 16, 0, 16);
+        status.setFocusable(true);
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        status.requestFocus();
 
         new Thread(() -> {
             try {
@@ -156,13 +196,15 @@ public class MainActivity extends Activity {
         content.removeAllViews();
 
         TextView header = new TextView(this);
-        header.setText("Parker, CO — 7-Day Forecast");
+        header.setText("Parker, CO — 7-Day Forecast   •   Back returns to tabs");
         header.setTextColor(TEXT);
-        header.setTextSize(26);
+        header.setTextSize(24);
         header.setPadding(0, 6, 0, 14);
+        header.setFocusable(true);
         content.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(true);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
@@ -207,9 +249,26 @@ public class MainActivity extends Activity {
                 lp.setMargins(0, 0, 0, 12);
                 list.addView(row, lp);
             }
+            scroll.requestFocus();
         } catch (Exception e) {
             header.setText("Weather loaded, but parsing failed: " + e.getMessage());
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            View focused = getCurrentFocus();
+            boolean tabFocused = focused == pongTab || focused == breakerTab || focused == weatherTab;
+            if (!tabFocused && activeTab != null) {
+                if (pongView != null) pongView.stopLoop();
+                if (breakerView != null) breakerView.stopLoop();
+                activeTab.requestFocus();
+                refreshTabs();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private String formatDate(String isoDate) {
@@ -257,14 +316,14 @@ public class MainActivity extends Activity {
             super(activity);
             setFocusable(true);
             setFocusableInTouchMode(true);
-            setBackgroundColor(Color.rgb(2, 6, 23));
+            setBackgroundColor(BG);
         }
 
-        void startLoop() { handler.post(tick); }
+        void startLoop() {
+            handler.removeCallbacks(tick);
+            handler.post(tick);
+        }
         void stopLoop() { handler.removeCallbacks(tick); }
-
-        @Override
-        public boolean isFocused() { return true; }
 
         @Override
         public boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -297,7 +356,6 @@ public class MainActivity extends Activity {
 
             ballX += vx;
             ballY += vy;
-
             if (ballY < 14 || ballY > h - 14) vy *= -1;
 
             RectF player = new RectF(28, playerY, 48, playerY + paddleH);
@@ -349,19 +407,232 @@ public class MainActivity extends Activity {
             paint.setTextSize(54);
             canvas.drawText(playerScore + "   " + cpuScore, w / 2f, 64, paint);
 
-            paint.setColor(Color.rgb(96, 165, 250));
+            paint.setColor(ACCENT);
             canvas.drawRoundRect(new RectF(28, playerY, 48, playerY + paddleH), 12, 12, paint);
-
             paint.setColor(Color.rgb(248, 250, 252));
             canvas.drawRoundRect(new RectF(w - 48, cpuY, w - 28, cpuY + paddleH), 12, 12, paint);
-
             paint.setColor(Color.WHITE);
             canvas.drawCircle(ballX, ballY, 13, paint);
 
             if (!running) {
                 paint.setTextSize(34);
-                paint.setColor(Color.rgb(148, 163, 184));
+                paint.setColor(MUTED);
                 canvas.drawText("Paused — press Select to resume", w / 2f, h / 2f, paint);
+            }
+        }
+    }
+
+    public static class BreakerView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private final Random random = new Random();
+        private final List<Brick> bricks = new ArrayList<>();
+        private float paddleX;
+        private float ballX;
+        private float ballY;
+        private float vx = 7;
+        private float vy = -7;
+        private boolean launched = false;
+        private boolean paused = false;
+        private boolean ocean = false;
+        private int score = 0;
+        private int lives = 3;
+        private int level = 1;
+
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                step();
+                invalidate();
+                handler.postDelayed(this, 16);
+            }
+        };
+
+        public BreakerView(Activity activity) {
+            super(activity);
+            setFocusable(true);
+            setFocusableInTouchMode(true);
+            setBackgroundColor(BG);
+        }
+
+        void startLoop() {
+            handler.removeCallbacks(tick);
+            handler.post(tick);
+        }
+        void stopLoop() { handler.removeCallbacks(tick); }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            paddleX = w / 2f;
+            resetBall(w, h);
+            buildBricks(w);
+        }
+
+        private void buildBricks(int w) {
+            bricks.clear();
+            int cols = 10;
+            int rows = Math.min(5 + level, 8);
+            float gap = 9;
+            float side = 28;
+            float brickW = (w - side * 2 - gap * (cols - 1)) / cols;
+            float brickH = 31;
+            float top = 72;
+            for (int row = 0; row < rows; row++) {
+                for (int col = 0; col < cols; col++) {
+                    float left = side + col * (brickW + gap);
+                    float y = top + row * (brickH + gap);
+                    bricks.add(new Brick(new RectF(left, y, left + brickW, y + brickH), 1 + row / 2));
+                }
+            }
+        }
+
+        @Override
+        public boolean onKeyDown(int keyCode, KeyEvent event) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                paddleX -= 52;
+                invalidate();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                paddleX += 52;
+                invalidate();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                ocean = !ocean;
+                invalidate();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (!launched) launched = true;
+                else paused = !paused;
+                invalidate();
+                return true;
+            }
+            return super.onKeyDown(keyCode, event);
+        }
+
+        private void step() {
+            int w = Math.max(getWidth(), 1);
+            int h = Math.max(getHeight(), 1);
+            float paddleW = Math.max(130, w * 0.17f);
+            float paddleY = h - 54;
+            paddleX = clamp(paddleX, paddleW / 2, w - paddleW / 2);
+
+            if (!launched) {
+                ballX = paddleX;
+                ballY = paddleY - 20;
+                return;
+            }
+            if (paused) return;
+
+            ballX += vx;
+            ballY += vy;
+            if (ballX < 12 || ballX > w - 12) vx *= -1;
+            if (ballY < 12) vy = Math.abs(vy);
+
+            RectF ball = new RectF(ballX - 10, ballY - 10, ballX + 10, ballY + 10);
+            RectF paddle = new RectF(paddleX - paddleW / 2, paddleY, paddleX + paddleW / 2, paddleY + 18);
+            if (RectF.intersects(ball, paddle) && vy > 0) {
+                vy = -Math.abs(vy) - 0.15f;
+                vx += ((ballX - paddleX) / (paddleW / 2)) * 2.8f;
+            }
+
+            for (Brick brick : bricks) {
+                if (brick.alive && RectF.intersects(ball, brick.rect)) {
+                    brick.hits--;
+                    if (brick.hits <= 0) {
+                        brick.alive = false;
+                        score += 100;
+                    } else {
+                        score += 25;
+                    }
+                    vy *= -1;
+                    break;
+                }
+            }
+
+            boolean anyAlive = false;
+            for (Brick brick : bricks) if (brick.alive) { anyAlive = true; break; }
+            if (!anyAlive) {
+                level++;
+                vx = Math.copySign(Math.min(Math.abs(vx) + 0.7f, 13), vx);
+                vy = -Math.min(Math.abs(vy) + 0.7f, 13);
+                buildBricks(w);
+                launched = false;
+            }
+
+            if (ballY > h + 24) {
+                lives--;
+                launched = false;
+                if (lives <= 0) {
+                    lives = 3;
+                    score = 0;
+                    level = 1;
+                    buildBricks(w);
+                }
+                resetBall(w, h);
+            }
+        }
+
+        private void resetBall(int w, int h) {
+            ballX = paddleX > 0 ? paddleX : w / 2f;
+            ballY = h - 78;
+            vx = random.nextBoolean() ? 7 : -7;
+            vy = -7;
+        }
+
+        private float clamp(float value, float min, float max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int w = getWidth();
+            int h = getHeight();
+            float paddleW = Math.max(130, w * 0.17f);
+            float paddleY = h - 54;
+
+            paint.setColor(ocean ? Color.rgb(3, 34, 59) : Color.rgb(8, 35, 25));
+            canvas.drawRect(0, 0, w, h, paint);
+
+            paint.setTextAlign(Paint.Align.LEFT);
+            paint.setTextSize(28);
+            paint.setColor(Color.WHITE);
+            canvas.drawText((ocean ? "OCEAN" : "FOREST") + "  •  SCORE " + score + "  •  LIVES " + lives + "  •  LEVEL " + level, 20, 38, paint);
+
+            for (Brick brick : bricks) {
+                if (!brick.alive) continue;
+                int color;
+                if (ocean) {
+                    color = brick.hits >= 3 ? Color.rgb(34, 211, 238) : brick.hits == 2 ? Color.rgb(14, 165, 233) : Color.rgb(59, 130, 246);
+                } else {
+                    color = brick.hits >= 3 ? Color.rgb(250, 204, 21) : brick.hits == 2 ? Color.rgb(34, 197, 94) : Color.rgb(22, 163, 74);
+                }
+                paint.setColor(color);
+                canvas.drawRoundRect(brick.rect, 8, 8, paint);
+            }
+
+            paint.setColor(ocean ? Color.rgb(103, 232, 249) : Color.rgb(167, 243, 208));
+            canvas.drawRoundRect(new RectF(paddleX - paddleW / 2, paddleY, paddleX + paddleW / 2, paddleY + 18), 10, 10, paint);
+            paint.setColor(Color.WHITE);
+            canvas.drawCircle(ballX, ballY, 10, paint);
+
+            if (!launched || paused) {
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(34);
+                paint.setColor(Color.WHITE);
+                canvas.drawText(!launched ? "Press Select to launch" : "Paused — press Select to resume", w / 2f, h * 0.62f, paint);
+            }
+        }
+
+        private static class Brick {
+            final RectF rect;
+            int hits;
+            boolean alive = true;
+            Brick(RectF rect, int hits) {
+                this.rect = rect;
+                this.hits = hits;
             }
         }
     }
