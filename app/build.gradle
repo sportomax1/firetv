@@ -10,7 +10,7 @@ android {
         applicationId 'com.k2fire.test'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '4.0-tv-polish'
+        versionCode 5
+        versionName '5.0-hiker-safe'
     }
 }
