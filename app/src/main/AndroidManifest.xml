@@ -8,7 +8,7 @@
         android:allowBackup="true"
         android:banner="@drawable/app_banner"
         android:icon="@drawable/ic_launcher"
-        android:label="K2 Fire Test"
+        android:label="K2 Fire Hub"
         android:theme="@style/AppTheme">
 
         <activity
