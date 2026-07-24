@@ -1,23 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
         android:allowBackup="true"
         android:banner="@drawable/app_banner"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:label="K2 Fire Hub"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:label="Chicago Time &amp; Weather"
         android:theme="@style/AppTheme">
 
         <activity
-            android:name=".SafeFireTvHubActivity"
+            android:name=".MainActivity"
             android:banner="@drawable/app_banner"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_launcher"
             android:exported="true"
-            android:label="K2 Fire Hub"
+            android:label="Chicago Time &amp; Weather"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -25,21 +24,5 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".FireTvHubActivity"
-            android:exported="false"
-            android:screenOrientation="landscape" />
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:screenOrientation="landscape" />
-
-        <activity
-            android:name=".LocationExplorerActivity"
-            android:exported="false"
-            android:label="Map Explorer"
-            android:screenOrientation="landscape" />
     </application>
 </manifest>
