@@ -8,12 +8,16 @@
         android:allowBackup="true"
         android:banner="@drawable/app_banner"
         android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:label="K2 Fire Hub"
         android:theme="@style/AppTheme">
 
         <activity
             android:name=".MainActivity"
+            android:banner="@drawable/app_banner"
+            android:icon="@drawable/ic_launcher"
             android:exported="true"
+            android:label="K2 Fire Hub"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -24,6 +28,8 @@
 
         <activity
             android:name=".LocationExplorerActivity"
+            android:banner="@drawable/app_banner"
+            android:icon="@drawable/ic_launcher"
             android:exported="true"
             android:label="K2 Location Explorer"
             android:screenOrientation="landscape">
