@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         void stopLoop() { handler.removeCallbacks(tick); }
 
         @Override
-        protected boolean isFocused() { return true; }
+        public boolean isFocused() { return true; }
 
         @Override
         public boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -350,17 +350,17 @@ public class MainActivity extends Activity {
             canvas.drawText(playerScore + "   " + cpuScore, w / 2f, 64, paint);
 
             paint.setColor(Color.rgb(96, 165, 250));
-            canvas.drawRoundRect(new RectF(28, playerY, 48, playerY + paddleH), 10, 10, paint);
-            paint.setColor(Color.rgb(203, 213, 225));
-            canvas.drawRoundRect(new RectF(w - 48, cpuY, w - 28, cpuY + paddleH), 10, 10, paint);
+            canvas.drawRoundRect(new RectF(28, playerY, 48, playerY + paddleH), 12, 12, paint);
+
+            paint.setColor(Color.rgb(248, 250, 252));
+            canvas.drawRoundRect(new RectF(w - 48, cpuY, w - 28, cpuY + paddleH), 12, 12, paint);
+
             paint.setColor(Color.WHITE);
             canvas.drawCircle(ballX, ballY, 13, paint);
 
             if (!running) {
-                paint.setColor(Color.argb(180, 2, 6, 23));
-                canvas.drawRect(0, 0, w, h, paint);
-                paint.setColor(Color.WHITE);
-                paint.setTextSize(36);
+                paint.setTextSize(34);
+                paint.setColor(Color.rgb(148, 163, 184));
                 canvas.drawText("Paused — press Select to resume", w / 2f, h / 2f, paint);
             }
         }
