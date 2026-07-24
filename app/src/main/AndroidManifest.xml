@@ -13,7 +13,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:name=".FireTvHubActivity"
+            android:name=".SafeFireTvHubActivity"
             android:banner="@drawable/app_banner"
             android:icon="@mipmap/ic_launcher"
             android:exported="true"
@@ -25,6 +25,11 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".FireTvHubActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
 
         <activity
             android:name=".MainActivity"
