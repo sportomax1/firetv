@@ -60,7 +60,8 @@ public class MainActivity extends Activity {
                 if (intent == null) intent = pm.getLaunchIntentForPackage(pkg);
                 if (intent == null) return false;
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                runOnUiThread(() -> { try { startActivity(intent); } catch(Exception ignored) {} });
+                final Intent launchIntent = intent;
+                runOnUiThread(() -> { try { startActivity(launchIntent); } catch(Exception ignored) {} });
                 return true;
             } catch(Exception e) { return false; }
         }
