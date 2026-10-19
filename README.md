@@ -6,7 +6,7 @@ A customizable, remote-first Fire TV / Android TV launcher. **This does not auto
 - Native Android APK with offline HTML/CSS/JS UI
 - Automatically discovers launchable installed apps
 - D-pad / Select / Back remote navigation
-- Favorites, ordering, tile density and wallpaper color saved on-device
+- Favorites, ordering and tile density saved on-device
 - Launches installed applications with Android PackageManager
 - Reset layout, reload installed apps
 - GitHub Actions builds downloadable debug APKs
@@ -39,5 +39,5 @@ The TV interface is `app/src/main/assets/index.html`. Native app discovery and l
 ## Notes
 - Streaming providers may block deep links; this launcher opens their installed apps, not individual shows.
 - Apps without a launchable Android activity won't appear.
-- App labels/icons are retrieved from the installed packages. The UI uses letter-based tiles for consistent performance.
+- App labels are retrieved from installed packages. The UI uses letter-based tiles rather than app artwork.
 - This repository is a clean replacement of the previous project.
