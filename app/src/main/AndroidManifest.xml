@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="K2 Launcher" android:usesCleartextTraffic="false" android:allowBackup="false">
+    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="K2 Launcher" android:icon="@drawable/k2_launcher_icon" android:banner="@drawable/k2_launcher_icon" android:usesCleartextTraffic="false" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="keyboard|keyboardHidden|orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
