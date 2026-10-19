@@ -13,6 +13,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.*;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
 
 public class MainActivity extends Activity {
     private WebView web;
@@ -30,11 +35,27 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
+    private String iconData(Drawable drawable) {
+        if (drawable == null) return null;
+        try {
+            final int size = 96;
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes);
+            String result = "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            bitmap.recycle();
+            bytes.close();
+            return result;
+        } catch (Exception ignored) { return null; }
+    }
     public class Bridge {
         @JavascriptInterface public String getApps() {
             JSONArray out = new JSONArray();
             PackageManager pm = getPackageManager();
-            Map<String,String> apps = new TreeMap<>();
+            Map<String,ResolveInfo> apps = new TreeMap<>();
             for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
                 Intent intent = new Intent(Intent.ACTION_MAIN);
                 intent.addCategory(category);
@@ -43,13 +64,15 @@ public class MainActivity extends Activity {
                     if (info.activityInfo == null) continue;
                     String pkg = info.activityInfo.packageName;
                     if (pkg.equals(getPackageName())) continue;
-                    String label = String.valueOf(info.loadLabel(pm));
-                    if (!apps.containsKey(pkg)) apps.put(pkg, label);
+                    if (!apps.containsKey(pkg) || category.equals(Intent.CATEGORY_LEANBACK_LAUNCHER)) apps.put(pkg, info);
                 }
             }
-            for (Map.Entry<String,String> app : apps.entrySet()) {
+            for (Map.Entry<String,ResolveInfo> app : apps.entrySet()) {
                 JSONObject obj = new JSONObject();
-                try { obj.put("package",app.getKey()); obj.put("name",app.getValue()); out.put(obj); } catch(Exception ignored){}
+                try { obj.put("package",app.getKey()); obj.put("name",String.valueOf(app.getValue().loadLabel(pm)));
+                    String icon = iconData(app.getValue().loadIcon(pm));
+                    if (icon != null) obj.put("icon", icon);
+                    out.put(obj); } catch(Exception ignored){}
             }
             return out.toString();
         }
