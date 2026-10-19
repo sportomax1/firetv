@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K2 Launcher</title><style>
+:root{color-scheme:dark;font-family:Arial,sans-serif;--accent:#6de1ff}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 70% 0%,#244b68,#0a1020 65%);color:#f5f8ff;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:3.5vh 5vw 1vh}h1{margin:0;font-size:3.4vw;letter-spacing:-.1vw}#clock{font-size:1.6vw;color:#d0dce9}
+main{padding:1vh 5vw 5vh}.hero{background:linear-gradient(115deg,#18416a,#193b3d);border:1px solid #456078;border-radius:1.5vw;padding:2.5vw 3vw;margin:1.5vh 0 3vh}
+.hero strong{font-size:2.5vw}.hero p{font-size:1.35vw;color:#d4e2ef;margin:1vh 0 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1vw;margin-bottom:1.5vh}h2{font-size:1.6vw;margin:0}
+.actions{display:flex;gap:.7vw}button{background:#20334b;color:#e8f6ff;border:2px solid transparent;border-radius:.7vw;padding:.8vw 1.2vw;font-size:1.15vw;cursor:pointer}
+button:focus,.tile:focus{outline:3px solid var(--accent);outline-offset:3px;transform:scale(1.035);z-index:2}
+#apps{display:grid;grid-template-columns:repeat(var(--cols,6),1fr);gap:1.3vw}
+.tile{position:relative;border:1px solid #456079;border-radius:1.1vw;background:linear-gradient(145deg,#233e5c,#152437);min-height:10.5vw;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.8vw;text-align:center;padding:1vw;cursor:pointer;transition:transform .12s}
+.symbol{display:flex;align-items:center;justify-content:center;width:4.4vw;height:4.4vw;border-radius:1.2vw;background:#385e79;font-size:2.5vw;font-weight:bold}
+.name{font-size:1.2vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.star{position:absolute;right:.65vw;top:.4vw;color:#ffd66a;font-size:1.5vw}
+footer{color:#aebed0;font-size:1.1vw;padding:2vw 5vw}
+#dialog{position:fixed;inset:0;background:#020712dc;display:none;align-items:center;justify-content:center}
+.panel{width:48vw;padding:2.5vw;background:#172a40;border:1px solid #62849a;border-radius:1.5vw}.panel h2{font-size:2.3vw;margin-bottom:1vw}
+.panel p{font-size:1.25vw;color:#d2e3f0;line-height:1.5}.panel button{margin:.5vw}
+@media(max-width:700px){header{padding:24px}h1{font-size:30px}#clock{font-size:15px}main{padding:15px}.hero{padding:20px;border-radius:15px}.hero strong{font-size:23px}.hero p,h2{font-size:16px}button{font-size:14px;padding:10px}#apps{grid-template-columns:repeat(3,1fr);gap:10px}.tile{min-height:110px;border-radius:12px}.symbol{width:45px;height:45px;font-size:26px}.name{font-size:12px}.star{font-size:15px}.panel{width:90%;padding:20px}.panel h2{font-size:24px}.panel p{font-size:15px}footer{font-size:12px}}
+</style></head><body>
+<header><h1>K2 <span style="color:var(--accent)">TV</span></h1><div id="clock"></div></header>
+<main><section class="hero"><strong>Your TV. Your layout.</strong><p>Installed apps • favorites • simple remote navigation • no sponsored tiles</p></section>
+<div class="bar"><h2 id="heading">Your Apps</h2><div class="actions"><button id="mode" onclick="toggleMode()">★ Favorites</button><button onclick="showSettings()">⚙ Customize</button><button onclick="reload()">↻ Refresh</button></div></div>
+<div id="apps"></div></main><footer>SELECT launch · Long-press SELECT favorite · Customize to reorder · BACK close menu</footer>
+<div id="dialog"><div class="panel"><h2>Customize K2 TV</h2><p>Use the arrow buttons to reorder tiles. Select a tile to make it a favorite. Changes are saved on this device.</p>
+<button onclick="changeCols(-1)">− Fewer columns</button><button onclick="changeCols(1)">+ More columns</button>
+<p id="colinfo"></p><button onclick="reset()">Reset layout</button><button onclick="closeSettings()">Done</button></div></div>
+<script>
+const STORE='k2.launcher.v1';let prefs={order:[],favorites:[],cols:6},apps=[],favOnly=false,editing=false;
+try{prefs={...prefs,...JSON.parse(localStorage.getItem(STORE)||'{}')}}catch(e){}
+function save(){localStorage.setItem(STORE,JSON.stringify(prefs))}
+function reload(){try{apps=JSON.parse(window.K2Native?K2Native.getApps():'[]')}catch(e){apps=[]}render()}
+function sorted(){let map=new Map(apps.map(a=>[a.package,a]));let ids=[...new Set([...prefs.order,...apps.map(a=>a.package)])];return ids.filter(id=>map.has(id)).map(id=>map.get(id)).filter(a=>!favOnly||prefs.favorites.includes(a.package))}
+function render(){document.documentElement.style.setProperty('--cols',prefs.cols);document.getElementById('heading').textContent=favOnly?'Favorites':'Your Apps';document.getElementById('mode').textContent=favOnly?'▦ All Apps':'★ Favorites';let list=sorted(),root=document.getElementById('apps');root.innerHTML='';
+if(!list.length){let p=document.createElement('p');p.textContent=apps.length?'No favorites yet. Long-press an app tile to add one.':'No installed apps detected. Install the APK on Fire TV to discover your apps.';root.appendChild(p)}
+list.forEach((app,i)=>{let b=document.createElement('button');b.className='tile';b.dataset.index=i;b.dataset.pkg=app.package;let s=document.createElement('span');s.className='symbol';s.textContent=(app.name||'?').trim().slice(0,1).toUpperCase();let n=document.createElement('span');n.className='name';n.textContent=app.name;b.append(s,n);if(prefs.favorites.includes(app.package)){let star=document.createElement('span');star.className='star';star.textContent='★';b.appendChild(star)}b.onclick=()=>{if(editing)favorite(app.package);else if(window.K2Native){if(!K2Native.launch(app.package))alert('App could not be launched')}else alert('Install on Fire TV to launch apps')};b.oncontextmenu=e=>{e.preventDefault();favorite(app.package)};root.appendChild(b)});
+document.getElementById('colinfo').textContent='Columns: '+prefs.cols+(editing?' · Reorder mode active':'')}
+function favorite(pkg){prefs.favorites=prefs.favorites.includes(pkg)?prefs.favorites.filter(x=>x!==pkg):[...prefs.favorites,pkg];save();render()}
+function toggleMode(){favOnly=!favOnly;render();focusFirst()}
+function showSettings(){document.getElementById('dialog').style.display='flex';document.querySelector('#dialog button').focus()}
+function closeSettings(){document.getElementById('dialog').style.display='none';editing=!editing;render();focusFirst()}
+function changeCols(delta){prefs.cols=Math.max(3,Math.min(8,prefs.cols+delta));save();render()}
+function reset(){prefs={order:[],favorites:[],cols:6};save();render()}
+function focusFirst(){let b=document.querySelector('.tile');if(b)b.focus()}
+function move(pkg,delta){let all=sorted().map(a=>a.package),i=all.indexOf(pkg),j=i+delta;if(j<0||j>=all.length)return;[all[i],all[j]]=[all[j],all[i]];prefs.order=[...all,...apps.map(a=>a.package).filter(x=>!all.includes(x))];save();render();let target=document.querySelector('[data-pkg="'+CSS.escape(pkg)+'"]');if(target)target.focus()}
+document.addEventListener('keydown',e=>{if(document.getElementById('dialog').style.display==='flex'){if(e.key==='Escape'||e.key==='Backspace'){closeSettings();e.preventDefault()}return}
+let a=document.activeElement;if(!a||!a.classList.contains('tile'))return;let i=Number(a.dataset.index),cols=prefs.cols,delta=({ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols})[e.key];if(delta!==undefined){e.preventDefault();if(editing){move(a.dataset.pkg,delta)}else{let tiles=[...document.querySelectorAll('.tile')];if(tiles[i+delta])tiles[i+delta].focus()}}if(e.key==='f'||e.key==='F'){favorite(a.dataset.pkg);e.preventDefault()}});
+window.k2Back=()=>{if(document.getElementById('dialog').style.display==='flex')closeSettings();else if(editing){editing=false;render()}else if(favOnly){favOnly=false;render()}};
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})},1000);reload();setTimeout(focusFirst,200);
+</script></body></html>

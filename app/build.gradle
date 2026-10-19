@@ -1,29 +1,12 @@
-plugins {
-    id 'com.android.application'
-}
-
+plugins { id 'com.android.application' }
 android {
-    namespace 'com.k2fire.test'
+    namespace 'com.k2.firetvlauncher'
     compileSdk 35
-
     defaultConfig {
-        applicationId 'com.k2fire.test'
-        minSdk 23
-        targetSdk 35
-        versionCode 6
-        versionName '6.0-chicago-reset'
+        applicationId 'com.k2.firetvlauncher'
+        minSdk 25
+        targetSdk 28
+        versionCode 1
+        versionName '1.0.0'
     }
-
-    buildTypes {
-        release { minifyEnabled false }
-        debug { minifyEnabled false }
-    }
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
-
-dependencies {
 }
