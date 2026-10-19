@@ -61,14 +61,14 @@ public class MainActivity extends Activity {
                 if (intent == null) return false;
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 final Intent launchIntent = intent;
-                runOnUiThread(() -> { try { startActivity(launchIntent); } catch(Exception ignored) {} });
+                runOnUiThread(() -> { try { startActivity(launchIntent); } catch(Exception e) { web.evaluateJavascript("alert('Unable to open this app')", null); } });
                 return true;
             } catch(Exception e) { return false; }
         }
     }
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            web.evaluateJavascript("window.k2Back && window.k2Back()", null);
+            web.evaluateJavascript("window.k2Back ? window.k2Back() : false", value -> { if (!"true".equals(value)) MainActivity.super.onBackPressed(); });
             return true;
         }
         return super.onKeyDown(keyCode,event);
