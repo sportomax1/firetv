@@ -1,1 +1,1 @@
-<resources><string name="home_shortcut_description">Experimental double-Home shortcut to open K2 Launcher. Normal Home presses are not blocked.</string></resources>
+<resources><string name="home_shortcut_description">Optional double-Home shortcut to open K2 Launcher on supported Fire OS versions. Normal Home presses are not blocked. No screen content is read.</string></resources>
