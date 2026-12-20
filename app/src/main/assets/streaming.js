@@ -49,7 +49,7 @@
   function classify(app) {
     var pkg = normalize(app.package), name = normalize(app.name);
     // Explicitly exclude music apps, stores and other similarly named utilities.
-    if (/^(?:youtube music|amazon music|prime music|spotify|apple music|amazon photos|silk browser|appstore|amazon appstore|downloader|settings)$/.test(name) ||
+    if (/\b(?:fantasy|scoreboard|wallpaper|screensaver|game launcher)\b/.test(name) || /(?:^|\.)(?:fantasy|scores|wallpaper|screensaver)(?:\.|$)/.test(pkg) || /^(?:youtube music|amazon music|prime music|spotify|apple music|amazon photos|silk browser|appstore|amazon appstore|downloader|settings)$/.test(name) ||
         /(?:^|\.)(?:music|musicplayer|appstore|photos|settings)(?:\.|$)/.test(pkg)) return null;
     // Check known package and exact name; the more-specific YouTube TV rule is first.
     for (var i=0; i<rules.length; i++) {
