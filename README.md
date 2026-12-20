@@ -1,103 +1,56 @@
 # K2 Fire TV Launcher
 
-A customizable, remote-first Fire TV / Android TV launcher. **This does not automatically replace the Amazon Home button.** Amazon restricts Home interception; third-party workarounds are firmware-dependent.
+A remote-first, streaming-only launcher for Fire OS (Android-based devices). The stock Amazon launcher remains installed and available.
 
-## Features
-- Native Android APK with offline HTML/CSS/JS UI
-- Automatically discovers launchable installed apps
-- D-pad / Select / Back remote navigation
-- Favorites, ordering and tile density saved on-device
-- Launches installed applications with Android PackageManager
-- Reset layout, reload installed apps
-- GitHub Actions builds downloadable debug APKs
+## Version 1.1
+- One alphabetically sorted grid of detected, installed streaming services: Amazon Prime Video, YouTube, YouTube TV, Netflix, Disney+, Hulu, Max, Peacock, live TV, sports and more.
+- Large 4-column TV layout; Settings allows 3, 4 or 5 columns.
+- Uses installed app banners or icons when provided, with a letter fallback.
+- Select opens an app. Hold Select to favorite it. Favorites retain alphabetical order. Existing favorites from v1 migrate automatically.
+- Refresh rechecks installed apps. Non-streaming utilities, games and music are hidden. Some uncommon streaming apps may require an addition to the recognized-service list in `app/src/main/assets/streaming.js`.
+- Optional double-Home accessibility shortcut with status diagnostics. **Fire OS may reserve Home; the shortcut cannot be guaranteed on all firmware.**
+
+## Build
+Open [GitHub Actions](https://github.com/sportomax1/firetv/actions), choose **Build Fire TV APK**, and wait for the latest main-branch run to succeed. Download **K2-Fire-TV-Launcher-debug**, unzip it, and use the resulting `app-debug.apk`. Local builds require Gradle, JDK 17 and Android SDK 35.
 
 ## Install on Fire TV
-1. In **Settings → My Fire TV → About**, identify your Fire OS version. Developer Options may require selecting the device name repeatedly.
-2. Enable **ADB debugging** and permit app installation from the installer you use.
-3. On your computer, install Android platform tools and connect both devices to the same Wi-Fi.
-4. Find your Fire TV IP in **Settings → My Fire TV → About → Network**.
-5. Run:
+1. On an Android-based Fire TV, go to **Settings → My Fire TV → About**. If Developer Options are hidden, highlight the device name and press Select seven times, then go back.
+2. Enable **ADB Debugging** in Developer Options. Find the device's **IP Address** under **About → Network**; do not use the Gateway address. Connect the computer and Fire TV to the same local network.
+3. Install Android SDK Platform Tools if needed. On Mac, `brew install android-platform-tools`. On Windows, download from https://developer.android.com/tools/releases/platform-tools and run `adb.exe` from the extracted folder.
+4. Connect and install:
    ```sh
    adb connect FIRE_TV_IP:5555
-   adb install -r app-debug.apk
-   adb shell monkey -p com.k2.firetvlauncher 1
+   adb devices
+   adb -s FIRE_TV_IP:5555 install -r app-debug.apk
+   adb -s FIRE_TV_IP:5555 shell monkey -p com.k2.firetvlauncher 1
    ```
-6. Open **K2 Launcher** from Your Apps & Channels.
+   Replace FIRE_TV_IP with the actual address and use the correct path to the downloaded APK. Accept the authorization prompt on the TV. If the existing APK has a different signing key, Android may reject the update; uninstalling the old APK would erase its preferences, so do not do that automatically.
 
-## Build without Android Studio
-Open GitHub → Actions → **Build Fire TV APK** → Run workflow. Download the artifact after the workflow completes, unzip it, and install `app-debug.apk` with ADB. You can also run `gradle assembleDebug` locally with Android SDK 35 and JDK 17.
+## Enable and test double Home
+1. Open K2 Launcher → Settings → Accessibility settings.
+2. On Fire TV, find and enable **K2 Double Home Shortcut** (if available). This is opt-in and requests the Android accessibility key-filtering capability. No screen content is read, non-Home keys are not recorded, and no key is consumed.
+3. Return to K2 → Settings. **Service connected** confirms that the service started, not that Fire OS forwards Home events.
+4. Press Home once: the original Amazon Home screen should open. Press Home twice within about 0.7 seconds: K2 should reopen if the OS delivers both releases and permits the launch.
+5. To diagnose using the Mac:
+   ```sh
+   adb -s FIRE_TV_IP:5555 logcat -s K2HomeShortcut:I
+   ```
+   Expected: service connection, HOME released, then Double Home detected; launch requested. If the connected service receives no HOME events, this firmware may reserve them. If another accessibility service already filters keys, that may also prevent delivery.
+6. To disable the shortcut, turn the K2 service off in Accessibility. No Amazon packages need to be disabled or uninstalled.
 
-## Home button behavior
-- **By default**, Home returns to Amazon's launcher. This APK does not claim otherwise.
-- On *some* Fire OS 7/8 versions, community projects such as [Home on Fire](https://github.com/toolicious/home-on-fire) may redirect Home to this app. Check compatibility with your **exact firmware** before attempting setup.
-- On Vega OS or firmware that blocks remapping, launch K2 from the app list instead.
-- Keep access to the original Amazon Home and Settings. Do not disable system packages or rely on undocumented ADB commands.
+Amazon documents Home as a system event that normal apps cannot capture (https://developer.amazon.com/docs/fire-tv/controller-behavior-guidelines.html). K2 requests accessibility filtering using the Android API; actual delivery of Home remains dependent on firmware. On blocked firmware, open K2 from Your Apps & Channels instead. Do not use these APK/ADB instructions on Vega OS.
+
+## Test
+- Confirm only installed streaming apps are shown and sorted A–Z; check YouTube TV is distinct from YouTube.
+- D-pad moves focus across the grid, row boundaries and toolbar; Select launches an app.
+- Hold Select to favorite, then open Favorites. Back restores the full grid.
+- Use Settings to change 3–5 columns, open accessibility settings, and check that the shortcut status is accurate.
+- Press Back from the main screen to leave K2. Press Home once to verify Amazon Home remains available.
+- Confirm double Home with a physical remote and inspect logs if needed.
+- The APK and the shortcut require an actual Fire TV for device-level verification.
+
+## Rollback
+Disable the shortcut in Accessibility first; then uninstall K2 using Fire TV application management or `adb uninstall com.k2.firetvlauncher`. This erases K2 preferences but leaves the original Amazon launcher installed.
 
 ## Editing
-The TV interface is `app/src/main/assets/index.html`. Native app discovery and launching are in `MainActivity.java`. Changes to the UI require rebuilding the APK. This initial release stores configuration locally on the Fire TV; phone-based remote editing is not yet implemented.
-
-## Notes
-- Streaming providers may block deep links; this launcher opens their installed apps, not individual shows.
-- Apps without a launchable Android activity won't appear.
-- App labels are retrieved from installed packages. The UI uses letter-based tiles rather than app artwork.
-- This repository is a clean replacement of the previous project.
-
-## Detailed deployment (Windows 10/11)
-
-### A. Build the APK in GitHub
-1. Open https://github.com/sportomax1/firetv/actions
-2. Select **Build Fire TV APK**. The workflow also runs automatically on pushes to `main`.
-3. Select the newest workflow run. Wait for the **build** job to show a green check. If it fails, inspect the job logs; do not install an older artifact assuming it contains the latest fixes.
-4. Scroll to **Artifacts** and download **K2-Fire-TV-Launcher-debug**.
-5. Extract the ZIP to a folder such as `C:\\K2FireTV`. The extracted file should be `app-debug.apk`.
-
-### B. Enable Fire TV debugging
-1. On Fire TV, open **Settings → My Fire TV → About**. Record the device name and Fire OS version.
-2. If **Developer Options** is hidden, select the device name seven times, then go back.
-3. Open **Developer Options** and enable **ADB Debugging**. Allow installation from your chosen installer when required.
-4. Under **About → Network**, record the Fire TV IP address.
-5. Ensure your Windows PC and Fire TV are on the same local network. Guest Wi-Fi/client isolation can prevent connection.
-
-### C. Install Android platform-tools
-1. Download the official **SDK Platform-Tools for Windows** from https://developer.android.com/tools/releases/platform-tools
-2. Extract to `C:\\platform-tools`.
-3. Open Windows PowerShell in the extracted `platform-tools` folder.
-4. Verify `./adb.exe version` (in PowerShell, use `.\\adb.exe version`).
-
-### D. Connect and install
-In PowerShell from `C:\\platform-tools`, substitute the actual TV IP:
-```powershell
-.\adb.exe connect 192.168.1.100:5555
-.\adb.exe devices
-.\adb.exe install -r "C:\K2FireTV\app-debug.apk"
-.\adb.exe shell monkey -p com.k2.firetvlauncher 1
-```
-Accept the debugging authorization prompt on the Fire TV. If `unauthorized` appears, accept the prompt and rerun `adb devices`. If `offline`, disconnect/reconnect ADB. If the connection is refused, verify ADB debugging, IP address, and Wi-Fi isolation. ADB-over-network availability varies by device and firmware.
-
-### E. Test on the TV
-1. Confirm the app opens and displays installed apps.
-2. Navigate with Up/Down/Left/Right; test moving across row boundaries.
-3. Press Select on an app; confirm it launches.
-4. Return to K2 from Fire TV's app list; test holding Select to toggle favorites.
-5. Select **Favorites**, then **All Apps**.
-6. Select **Customize**, change columns, select **Done**, reorder using D-pad, then press Back.
-7. Restart K2 and verify favorites and ordering persisted.
-8. Test Back when no menu is open. It should leave the app rather than trap the user.
-9. Press the Fire remote's Home button. **Expect Amazon Home unless a separate compatible remapping solution has been installed.**
-
-### F. Uninstall / rollback
-```powershell
-.\adb.exe shell am force-stop com.k2.firetvlauncher
-.\adb.exe uninstall com.k2.firetvlauncher
-```
-Alternatively uninstall K2 Launcher from Fire TV's application management screen. This does not modify Amazon's stock launcher.
-
-### G. Home-button redirection (optional, firmware-dependent)
-This APK is a launchable application, **not** a system launcher replacement. First verify the exact Fire TV model, Fire OS version and firmware build. Only then consider third-party Home remapping such as https://github.com/toolicious/home-on-fire if the project explicitly supports that build. Avoid disabling Amazon system components. Do not attempt Fire OS ADB instructions on Vega OS devices.
-
-### Known limitations
-- Long-press Select is handled by JavaScript in WebView and needs testing with the actual Fire remote.
-- Native app discovery excludes packages without an exported launch activity.
-- The UI uses initials, not official app artwork.
-- No phone-based layout editor or universal Home-button replacement is included.
-- Debug APKs are for personal testing, not Play Store distribution.
+The TV UI is `app/src/main/assets/index.html`, streaming app detection is `app/src/main/assets/streaming.js`, Android discovery and launches are in `MainActivity.java`, and the optional shortcut is in `HomeDoublePressService.java`. Rebuild after editing these files.
