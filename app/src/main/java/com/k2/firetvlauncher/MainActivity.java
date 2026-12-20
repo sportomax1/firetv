@@ -3,6 +3,8 @@ package com.k2.firetvlauncher;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
+import android.provider.Settings;
+import android.graphics.Rect;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.webkit.WebView;
@@ -35,14 +37,26 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
-    private String iconData(Drawable drawable) {
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("if(window.k2Refresh) window.k2Refresh()", null);
+    }
+
+    private String iconData(Drawable drawable, int maxWidth, int maxHeight) {
         if (drawable == null) return null;
         try {
-            final int size = 96;
-            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            int sourceWidth = drawable.getIntrinsicWidth();
+            int sourceHeight = drawable.getIntrinsicHeight();
+            if (sourceWidth <= 0 || sourceHeight <= 0) { sourceWidth = maxWidth; sourceHeight = maxHeight; }
+            float scale = Math.min((float) maxWidth / sourceWidth, (float) maxHeight / sourceHeight);
+            int width = Math.max(1, Math.round(sourceWidth * scale));
+            int height = Math.max(1, Math.round(sourceHeight * scale));
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
-            drawable.setBounds(0, 0, size, size);
+            Rect original = new Rect(drawable.getBounds());
+            drawable.setBounds(0, 0, width, height);
             drawable.draw(canvas);
+            drawable.setBounds(original);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes);
             String result = "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
@@ -70,11 +84,33 @@ public class MainActivity extends Activity {
             for (Map.Entry<String,ResolveInfo> app : apps.entrySet()) {
                 JSONObject obj = new JSONObject();
                 try { obj.put("package",app.getKey()); obj.put("name",String.valueOf(app.getValue().loadLabel(pm)));
-                    String icon = iconData(app.getValue().loadIcon(pm));
+                    String icon = iconData(app.getValue().loadIcon(pm), 192, 192);
                     if (icon != null) obj.put("icon", icon);
+                    try {
+                        String banner = iconData(app.getValue().activityInfo.loadBanner(pm), 400, 225);
+                        if (banner != null) obj.put("banner", banner);
+                    } catch (Exception ignored) { }
+                    
                     out.put(obj); } catch(Exception ignored){}
             }
             return out.toString();
+        }
+        @JavascriptInterface public String shortcutStatus() {
+            JSONObject state = new JSONObject();
+            try {
+                state.put("connected", HomeDoublePressService.connected);
+                state.put("pressCount", HomeDoublePressService.homePressCount);
+                state.put("lastResult", HomeDoublePressService.lastResult);
+            } catch (Exception ignored) { }
+            return state.toString();
+        }
+        @JavascriptInterface public void openAccessibilitySettings() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                catch (Exception e) {
+                    web.evaluateJavascript("alert('Open Fire TV Settings > Accessibility and enable K2 Double Home Shortcut if listed.')", null);
+                }
+            });
         }
         @JavascriptInterface public boolean launch(String pkg) {
             try {
