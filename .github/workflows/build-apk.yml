@@ -18,8 +18,14 @@ jobs:
           gradle-version: '8.9'
       - run: yes | sdkmanager --licenses || true
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - run: gradle --no-daemon assembleDebug
+      - run: gradle --no-daemon :app:assembleDebug :overlay:testDebugUnitTest :overlay:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: K2-Fire-TV-Launcher-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K2-Fire-TV-Overlay-debug
+          path: overlay/build/outputs/apk/debug/overlay-debug.apk
+

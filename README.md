@@ -54,3 +54,41 @@ Disable the shortcut in Accessibility first; then uninstall K2 using Fire TV app
 
 ## Editing
 The TV UI is `app/src/main/assets/index.html`, streaming app detection is `app/src/main/assets/streaming.js`, Android discovery and launches are in `MainActivity.java`, and the optional shortcut is in `HomeDoublePressService.java`. Rebuild after editing these files.
+
+
+## K2 Overlay Tester (proof of concept)
+
+A separate, ADB-triggered APK in this repository, package `com.k2.firetvoverlay`.
+It does not replace or modify K2 Launcher, its Home shortcut, or the Amazon launcher.
+
+- Bottom-right card, 22% of screen width, semi-transparent, non-focusable and non-touchable.
+- Current device-local time, Parker CO temperature/condition (Open-Meteo), and today's Cleveland Browns NFL game (ESPN), including both team logos, game state/clock, and scores.
+- If the Browns are not playing today, the card says so. A scheduled game shows its Mountain Time kickoff. Network failures are labeled; logos fall back to team initials.
+- Fetches weather and scores in parallel; opens within about 2.2 seconds even if the network is slow; remains on screen for exactly five seconds after attachment. Late data can update during those five seconds. No persistent polling, service, or remote interception.
+
+**Install and test** (Windows CMD, substitute the Fire TV IP):
+1. Download `K2-Fire-TV-Overlay-debug` from the successful **Build Fire TV APK** workflow on main, and extract `overlay-debug.apk`.
+2. In the extracted folder, with adb on PATH:
+   ```bat
+   adb connect FIRE_TV_IP:5555
+   adb -s FIRE_TV_IP:5555 install -r overlay-debug.apk
+   adb -s FIRE_TV_IP:5555 shell appops set com.k2.firetvoverlay SYSTEM_ALERT_WINDOW allow
+   adb -s FIRE_TV_IP:5555 shell appops get com.k2.firetvoverlay SYSTEM_ALERT_WINDOW
+   ```
+3. Start playback in YouTube, Prime Video, or another app on the TV. While it is playing:
+   ```bat
+   adb -s FIRE_TV_IP:5555 shell am broadcast --include-stopped-packages -a com.k2.firetvoverlay.SHOW -n com.k2.firetvoverlay/.OverlayReceiver
+   ```
+   The broadcast may report completion only after the overlay disappears. Repeat with Amazon Home and your launcher.
+4. Diagnose or dismiss:
+   ```bat
+   adb -s FIRE_TV_IP:5555 logcat -d -s K2Overlay
+   adb -s FIRE_TV_IP:5555 shell am broadcast --include-stopped-packages -a com.k2.firetvoverlay.HIDE -n com.k2.firetvoverlay/.OverlayReceiver
+   adb -s FIRE_TV_IP:5555 shell am force-stop com.k2.firetvoverlay
+   ```
+
+The test receiver is restricted to callers holding Android's DUMP permission (normally ADB shell); it does not listen for remote control keys or create a launcher entry. Fire OS can restrict overlay permissions or hide overlays on some protected/system screens; actual behavior needs device testing. No attempt is made to bypass restrictions. The app requires network access for weather and ESPN; ESPN's site scoreboard endpoint is unofficial and may change. The card always uses Parker weather but the Fire TV's configured timezone for the clock.
+
+Local build: `gradle :overlay:testDebugUnitTest :overlay:assembleDebug` (JDK 17, Gradle 8.9, Android SDK 35).
+Uninstall only this disposable POC with `adb uninstall com.k2.firetvoverlay`; leave the existing launcher installed. Debug APK updates must use the same signing key, so reinstalling only the overlay may be necessary when downloading a fresh CI build.
+
