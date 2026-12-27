@@ -56,39 +56,72 @@ Disable the shortcut in Accessibility first; then uninstall K2 using Fire TV app
 The TV UI is `app/src/main/assets/index.html`, streaming app detection is `app/src/main/assets/streaming.js`, Android discovery and launches are in `MainActivity.java`, and the optional shortcut is in `HomeDoublePressService.java`. Rebuild after editing these files.
 
 
-## K2 Overlay Tester (proof of concept)
+## K2 Overlay v0.2 — independent TV overlays
 
-A separate, ADB-triggered APK in this repository, package `com.k2.firetvoverlay`.
-It does not replace or modify K2 Launcher, its Home shortcut, or the Amazon launcher.
+One APK, package `com.k2.firetvoverlay`. The existing `com.k2.firetvlauncher` launcher and double-Home service are unchanged. After installation, open **K2 Overlay** from Your Apps & Channels (or use ADB to open settings). It includes a D-pad-friendly native settings screen, a single foreground scheduler, and independently configured overlay profiles. The computer is not needed for subsequent automatic displays.
 
-- Bottom-right card, 22% of screen width, semi-transparent, non-focusable and non-touchable.
-- Current device-local time, Parker CO temperature/condition (Open-Meteo), and today's Cleveland Browns NFL game (ESPN), including both team logos, game state/clock, and scores.
-- If the Browns are not playing today, the card says so. A scheduled game shows its Mountain Time kickoff. Network failures are labeled; logos fall back to team initials.
-- Fetches weather and scores in parallel; opens within about 2.2 seconds even if the network is slow; remains on screen for exactly five seconds after attachment. Late data can update during those five seconds. No persistent polling, service, or remote interception.
+### Ready-to-use defaults
 
-**Install and test** (Windows CMD, substitute the Fire TV IP):
-1. Download `K2-Fire-TV-Overlay-debug` from the successful **Build Fire TV APK** workflow on main, and extract `overlay-debug.apk`.
-2. In the extracted folder, with adb on PATH:
-   ```bat
-   adb connect FIRE_TV_IP:5555
-   adb -s FIRE_TV_IP:5555 install -r overlay-debug.apk
-   adb -s FIRE_TV_IP:5555 shell appops set com.k2.firetvoverlay SYSTEM_ALERT_WINDOW allow
-   adb -s FIRE_TV_IP:5555 shell appops get com.k2.firetvoverlay SYSTEM_ALERT_WINDOW
-   ```
-3. Start playback in YouTube, Prime Video, or another app on the TV. While it is playing:
-   ```bat
-   adb -s FIRE_TV_IP:5555 shell am broadcast --include-stopped-packages -a com.k2.firetvoverlay.SHOW -n com.k2.firetvoverlay/.OverlayReceiver
-   ```
-   The broadcast may report completion only after the overlay disappears. Repeat with Amazon Home and your launcher.
-4. Diagnose or dismiss:
-   ```bat
-   adb -s FIRE_TV_IP:5555 logcat -d -s K2Overlay
-   adb -s FIRE_TV_IP:5555 shell am broadcast --include-stopped-packages -a com.k2.firetvoverlay.HIDE -n com.k2.firetvoverlay/.OverlayReceiver
-   adb -s FIRE_TV_IP:5555 shell am force-stop com.k2.firetvoverlay
-   ```
+| Profile | Active days / interval | Location | Appearance |
+| --- | --- | --- | --- |
+| Time & Weather | Daily at :00, :15, :30, :45; 5 seconds | Center right | Parker CO temperature, current time, conditions, sunrise/sunset; 50% dark background, 100% content |
+| NFL ticker | Sunday only, every 15 minutes; one complete scroll; today's games | Bottom center | Horizontal, live first, both teams and logos, quarter/clock or kickoff/final; 85% dark background |
+| Favorite teams | Disabled initially; score/state changes when enabled | Top right | 8 seconds; NFL DEN/CLE, NBA DEN, NHL COL, MLB COL, CFB CSU, NCAAM DUKE |
 
-The test receiver is restricted to callers holding Android's DUMP permission (normally ADB shell); it does not listen for remote control keys or create a launcher entry. Fire OS can restrict overlay permissions or hide overlays on some protected/system screens; actual behavior needs device testing. No attempt is made to bypass restrictions. The app requires network access for weather and ESPN; ESPN's site scoreboard endpoint is unofficial and may change. The card always uses Parker weather but the Fire TV's configured timezone for the clock.
+Other college/pro leagues are available through **Add overlay** presets or selecting multiple leagues in an existing profile: NBA, NHL, MLB, NCAA football, NCAA men's basketball, NCAA women's basketball. CFB presets start with Saturdays; other leagues daily. Profiles can be duplicated, renamed, disabled, deleted, or previewed regardless of the automatic schedule.
 
-Local build: `gradle :overlay:testDebugUnitTest :overlay:assembleDebug` (JDK 17, Gradle 8.9, Android SDK 35).
-Uninstall only this disposable POC with `adb uninstall com.k2.firetvoverlay`; leave the existing launcher installed. Debug APK updates must use the same signing key, so reinstalling only the overlay may be necessary when downloading a fresh CI build.
+### Configure from the Fire TV remote
 
+- **Schedule:** 15–240 minute increments; days and active hours per profile; duration; complete ticker rotations or continuous display; priority. Favorite-team score/state-change polling is once a minute when enabled. The first successful sample establishes a baseline and never creates a false score alert.
+- **Appearance:** eight edge/corner locations; top/bottom and left/right ticker placement; auto or manually chosen horizontal/vertical scroll direction, speed, width, height, screen margins, background and content opacity, text/logo scale, background/text colors, rounded corners, entrance/exit animations. Changing ticker position chooses sensible horizontal/vertical size defaults, which you can then adjust.
+- **Weather:** clock, conditions, temperature, sunrise/sunset, feels-like, high/low, daylight remaining, Fahrenheit/Celsius, horizontal/vertical layout, configurable location label and latitude/longitude. The current clock follows the device timezone; daylight times follow the weather location.
+- **Sports:** any combination of leagues, all/live/final/upcoming/favorite/Top 25 filters, today-only switch, live-first/chronological/favorites-first/league ordering, college ranks and logos, favorite team list using comma-separated `league:abbreviation` or plain abbreviations. To create different days/times per league, add or duplicate a profile.
+- **General:** master on/off, startup after reboot, quiet hours, reset defaults. Equal active-hour endpoints mean all day; equal quiet-hour endpoints mean quiet all day. Scheduled displays pause while Settings is open or when Android reports the device screen asleep. Manual previews work in Settings.
+- All enabled profiles share one scheduler and one non-touchable, non-focusable window at a time. Due cards are queued by priority (weather ahead of the ticker by default); continuous tickers yield to scheduled cards. Very long finite tickers may delay other due cards until the scroll completes. Continuous tickers refresh between complete cycles, at least one minute apart.
+
+The first opening starts the service if automatic overlays are enabled and permission is granted. Fire OS may stop background apps, may not report TV/HDMI power state consistently, and may suppress overlays on protected screens. Startup after reboot and sustained operation must be tested on the actual device. On Android 12+ the overall window alpha is capped at 80% to respect Android touch-through rules; older Fire OS supports the independently chosen opacity levels.
+
+### Update and install on Windows PowerShell
+
+If you already applied the ESPN URL fix locally, preserve that change in a stash before pulling; the update includes the same verified endpoint fix. These commands assume the existing local Windows Gradle/SDK installation. Use your own device IP and keep the same debug signing key.
+
+```powershell
+cd "$HOME\firetv"
+git stash push -m "Local ESPN overlay POC fix" -- overlay/src/main/java/com/k2/firetvoverlay/OverlayData.java
+git pull --ff-only
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$gradle = "$HOME\build-tools\gradle-8.9\bin\gradle.bat"
+$adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+$tv = "192.168.0.3:5555"
+& $gradle --no-daemon :overlay:testDebugUnitTest :overlay:assembleDebug
+if ($LASTEXITCODE -ne 0) { throw "Build or tests failed" }
+& $adb connect $tv
+& $adb -s $tv install -r "overlay\build\outputs\apk\debug\overlay-debug.apk"
+if ($LASTEXITCODE -ne 0) { throw "Install failed" }
+& $adb -s $tv shell appops set com.k2.firetvoverlay SYSTEM_ALERT_WINDOW allow
+& $adb -s $tv shell am start -n com.k2.firetvoverlay/.SettingsActivity
+```
+
+The stash is deliberately not popped: the verified ESPN change is already incorporated into the update; any other edits to that file remain recoverable in the stash.
+
+The APK is also built by the existing **Build Fire TV APK** workflow, artifact `K2-Fire-TV-Overlay-debug` (when the run succeeds). Local Gradle builds preserve the previously installed debug signing key.
+
+### Manual controls and diagnostics
+
+```powershell
+# Show the first enabled profile immediately (also works with automatic mode disabled).
+& $adb -s $tv shell am broadcast --include-stopped-packages -a com.k2.firetvoverlay.SHOW -n com.k2.firetvoverlay/.OverlayReceiver
+# Enable automatic scheduling / stop it / dismiss active overlay.
+& $adb -s $tv shell am broadcast -a com.k2.firetvoverlay.START -n com.k2.firetvoverlay/.OverlayReceiver
+& $adb -s $tv shell am broadcast -a com.k2.firetvoverlay.STOP -n com.k2.firetvoverlay/.OverlayReceiver
+& $adb -s $tv shell am broadcast -a com.k2.firetvoverlay.HIDE -n com.k2.firetvoverlay/.OverlayReceiver
+& $adb -s $tv logcat -d -s K2Overlay
+```
+
+Use Preview in Settings for any profile. Leave Settings using Home/Back; no ADB command or terminal loop is needed. Check that weather appears at the next quarter hour, that Sunday's ticker traverses one full rotation, that D-pad controls/corners/opacity work, and that the TV remote continues controlling playback. Disconnect ADB, then reboot and verify the overlay resumes at a scheduled interval. Disable the master switch to stop the foreground service. Uninstall only `com.k2.firetvoverlay` if reverting; leave the launcher installed.
+
+### Data and compatibility
+
+Open-Meteo provides current weather and daily daylight. ESPN's unofficial standard scoreboard URL is used without NFL date-range/limit parameters, reflecting the verified device fix; filter matching games locally. College feeds attempt expanded FBS/D1 scoreboards and fall back to the standard featured scoreboard if unavailable (ticker labels this partial coverage). Scores cached for 45 seconds, weather for 10 minutes, with limited stale fallback clearly indicated. Logo cache is bounded on disk/in memory; missing logos fall back to team abbreviations. No sample scores are displayed as live data. The test/control receiver is restricted to ADB shell and other callers with Android's DUMP permission.
+
+Build requirements: Gradle 8.9/JDK 17/Android SDK 35; min Android API 25, target 28 to retain Fire OS 6 support. Unit tests cover schedule defaults and active days, endpoint URLs, weather/daylight calculations, scoreboard parsing, filters, ranks, and profile duplication. Device-level setup, focus, scrolling, boot and persistence require physical Fire TV testing.

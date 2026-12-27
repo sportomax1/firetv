@@ -4,7 +4,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -39,11 +38,7 @@ final class OverlayData {
         return format.format(date);
     }
     static String scoreboardUrl(Date now) {
-        Calendar yesterday=Calendar.getInstance(PARKER);
-        yesterday.setTime(now);
-        yesterday.add(Calendar.DATE,-1);
-        return "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates="
-            + day(yesterday.getTime()) + "-" + day(now) + "&limit=100";
+        return "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
     }
     static Weather parseWeather(JSONObject root) throws Exception {
         JSONObject current = root.getJSONObject("current");
@@ -138,3 +133,4 @@ final class OverlayData {
         return null;
     }
 }
+

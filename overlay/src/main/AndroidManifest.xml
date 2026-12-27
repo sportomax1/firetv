@@ -2,12 +2,27 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-    <application android:label="K2 Overlay Tester" android:allowBackup="false"
-        android:usesCleartextTraffic="false">
-        <!-- Only privileged callers such as ADB shell can trigger the tester. -->
-        <receiver android:name=".OverlayReceiver" android:exported="true"
-            android:permission="android.permission.DUMP"/>
+    <application android:label="K2 Overlay" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false"
+        android:icon="@drawable/overlay_icon" android:banner="@drawable/overlay_banner">
+        <activity android:name=".SettingsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name=".OverlayService" android:exported="false"/>
+        <receiver android:name=".OverlayReceiver" android:exported="true" android:permission="android.permission.DUMP"/>
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

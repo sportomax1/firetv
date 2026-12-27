@@ -56,7 +56,8 @@ public class OverlayDataTest {
         assertEquals("32°F",weather.temperature);
         assertEquals("Snow",weather.description);
     }
-    @Test public void rangeIncludesYesterdayAndToday() {
-        assertTrue(OverlayData.scoreboardUrl(NOW).contains("dates=20261226-20261227"));
+    @Test public void usesVerifiedUnparameterizedEndpoint() {
+        assertEquals("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",OverlayData.scoreboardUrl(NOW));
     }
 }
+
