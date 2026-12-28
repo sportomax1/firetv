@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.util.LruCache;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -130,9 +131,30 @@ final class FeedRepository {
             return out.toByteArray();
         }
     }
+    static final class Location {
+        final String label;final double latitude,longitude;
+        Location(String label,double latitude,double longitude){this.label=label;this.latitude=latitude;this.longitude=longitude;}
+    }
+    static List<Location> searchLocations(String query)throws Exception{
+        String url="https://geocoding-api.open-meteo.com/v1/search?name="+URLEncoder.encode(query,"UTF-8")+"&count=8&language=en";
+        JSONObject json=new JSONObject(new String(download(url,512*1024,false),StandardCharsets.UTF_8));
+        List<Location> found=new ArrayList<>();JSONArray results=json.optJSONArray("results");
+        if(json.optBoolean("error"))throw new IOException("Location search error");
+        if(results==null)return found;
+        for(int i=0;i<results.length();i++){
+            JSONObject j=results.optJSONObject(i);if(j==null)continue;
+            double lat=j.optDouble("latitude",Double.NaN),lon=j.optDouble("longitude",Double.NaN);
+            if(Double.isNaN(lat)||Double.isNaN(lon)||lat<-90||lat>90||lon<-180||lon>180)continue;
+            String name=j.optString("name",""),region=j.optString("admin1",""),country=j.optString("country","");
+            if(name.isEmpty())continue;
+            String label=name+(region.isEmpty()||region.equals(name)?"":", "+region)+(country.isEmpty()?"":", "+country);
+            found.add(new Location(label,lat,lon));
+        }
+        return found;
+    }
     private static byte[] download(String address,int limit,boolean logo)throws Exception{
         URL url=new URL(address);String host=url.getHost();
-        boolean allowed=logo?(host.equals("a.espncdn.com")||host.endsWith(".espncdn.com")):(host.equals("site.api.espn.com")||host.equals("api.open-meteo.com"));
+        boolean allowed=logo?(host.equals("a.espncdn.com")||host.endsWith(".espncdn.com")):(host.equals("site.api.espn.com")||host.equals("api.open-meteo.com")||host.equals("geocoding-api.open-meteo.com"));
         if(!"https".equalsIgnoreCase(url.getProtocol())||!allowed)throw new IOException("Unexpected URL");
         HttpURLConnection conn=(HttpURLConnection)url.openConnection();
         try{

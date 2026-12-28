@@ -15,12 +15,22 @@ final class OverlayView extends View {
     private final int targetWidth,targetHeight;
     private final float density,fgScale;
     private final int fg,bg;
+    private final List<Tile> tiles=new ArrayList<>();
+    private float contentSpan=0;
+    private static final class Tile {
+        final TickerLayout.Entry entry;final float offset,extent;
+        Tile(TickerLayout.Entry entry,float offset,float extent){this.entry=entry;this.offset=offset;this.extent=extent;}
+    }
     OverlayView(Context c,OverlayConfig.Profile profile,FeedData.Result data,FeedRepository repo,int width,int height){
         super(c);this.profile=profile;this.data=data;this.repo=repo;targetWidth=width;targetHeight=height;
         density=c.getResources().getDisplayMetrics().density;
         fgScale=profile.clamp("foreground",0,100)/100f;
         fg=foreground(profile.s("textColor"));bg=background(profile.s("color"));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if(profile.ticker())for(TickerLayout.Entry entry:TickerLayout.entries(data.games,profile.headers())){
+            float extent=tileExtent(entry);
+            tiles.add(new Tile(entry,contentSpan,extent));contentSpan+=extent;
+        }
     }
     static int background(String value){
         switch(value){case "Black":return 0xff000000;case "Navy":return 0xff14273e;case "Warm gray":return 0xff33302d;case "White":return 0xffffffff;default:return 0xff141a23;}
@@ -28,15 +38,30 @@ final class OverlayView extends View {
     static int foreground(String value){switch(value){case "Black":return Color.BLACK;case "Warm white":return 0xffffedd2;case "Amber":return 0xffffc478;default:return Color.WHITE;}}
     private int alpha(int color,float fraction){return Color.argb(Math.round(Color.alpha(color)*fraction),Color.red(color),Color.green(color),Color.blue(color));}
     private float font(){return Math.max(12*density,Math.min(30*density,targetHeight*.33f))*profile.clamp("textSize",60,180)/100f;}
-    private float extent(){
-        if(profile.isVertical())return Math.max(72*density,font()*4.1f);
-        // Every tile has fixed room for league, both logos, two scores and game status.
-        return Math.max(260*density,font()*20f+profile.clamp("logoSize",50,160)*density*.7f);
+    private float measured(String text,float size,boolean bold){
+        p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextSize(size);
+        return p.measureText(text);
+    }
+    private float tickerFont(){return Math.min(font(),targetHeight*.34f);}
+    private float tickerLogo(){return profile.b("logos")?Math.min(targetHeight*.52f,28*density*profile.clamp("logoSize",50,160)/100f):0;}
+    private String teamText(FeedData.Team team){return team.label(profile.b("ranks"))+" "+team.score;}
+    private String statusText(FeedData.Game g){return g.status+(g.stale?" *":"");}
+    private float statusWidth(FeedData.Game g){return Math.min(105*density,measured(statusText(g),tickerFont()*.67f,true));}
+    private float teamWidth(FeedData.Team team){float logo=tickerLogo();return measured(teamText(team),tickerFont(),true)+(logo>0?logo+3*density:0);}
+    private float tileExtent(TickerLayout.Entry entry){
+        float pad=5*density;
+        if(profile.isVertical()){
+            // Vertical strip: a short league header followed by compact two-team cards.
+            return entry.header()?Math.max(23*density,font()*1.2f):Math.max(64*density,font()*3.2f);
+        }
+        if(entry.header())return measured(shortLeague(entry.league),tickerFont()*.75f,true)+4*pad;
+        FeedData.Game g=entry.game;
+        return teamWidth(g.away)+teamWidth(g.home)+statusWidth(g)+5*pad;
     }
     private float speed(){return profile.clamp("speed",35,240)*density;}
     long cycleMs(){
-        float span=(profile.isVertical()?targetHeight:targetWidth)+data.games.size()*extent();
-        return Math.max(1000,(long)(1000*span/speed()));
+        float span=contentSpan+(profile.continuous()?0:profile.isVertical()?targetHeight:targetWidth);
+        return Math.max(1000,(long)Math.ceil(1000*span/speed()));
     }
     long visibleMs(){
         if(profile.ticker()&&!data.games.isEmpty()&&"Full rotation".equals(profile.s("mode"))){
@@ -106,22 +131,37 @@ final class OverlayView extends View {
         if(count==0){String message=data.failed.isEmpty()?"No matching games":"Scores unavailable";
             text(c,message,getWidth()/2f,getHeight()/2f+font()*.33f,font(),getWidth()*.92f,true,fg,Paint.Align.CENTER);return;}
         boolean vertical=profile.isVertical();float viewport=vertical?getHeight():getWidth();
-        float tile=extent(),span=viewport+count*tile;
+        if(contentSpan<=0)return;
         float traveled=(SystemClock.uptimeMillis()-start)*speed()/1000f;
-        float offset=traveled%span;boolean reverse="Right".equals(profile.s("direction"))||"Down".equals(profile.s("direction"));
-        // The first match enters at the edge; every match traverses the full viewport.
-        for(int i=0;i<count;i++){
-            float at=viewport+i*tile-offset;
-            if(reverse)at=viewport-at-tile;
-            if(at+tile<0||at>viewport)continue;
-            FeedData.Game game=data.games.get(i);
-            if(vertical)verticalGame(c,game,0,at,getWidth(),tile);
-            else horizontalGame(c,game,at,0,tile,getHeight());
+        boolean reverse="Right".equals(profile.s("direction"))||"Down".equals(profile.s("direction"));
+        // Continuous mode repeats back-to-back without a viewport-sized blank gap.
+        // Scheduled rotations still let every item enter and leave the screen.
+        if(profile.continuous()){
+            float offset=traveled%contentSpan;
+            for(float base=-offset;base<viewport;base+=contentSpan)drawRun(c,base,viewport,vertical,reverse);
+        }else{
+            float offset=traveled%(viewport+contentSpan);
+            drawRun(c,viewport-offset,viewport,vertical,reverse);
         }
         if(!data.failed.isEmpty()||!data.limited.isEmpty()||data.stale){
             String note=data.stale?"CACHED":!data.failed.isEmpty()?"PARTIAL":"FEATURED";
             float fs=11*density,ww=72*density,hh=18*density;p.setColor(alpha(bg,.9f));c.drawRect(getWidth()-ww,0,getWidth(),hh,p);
             text(c,note,getWidth()-3*density,hh*.78f,fs,ww-4*density,true,fg,Paint.Align.RIGHT);
+        }
+    }
+    private void drawRun(Canvas c,float base,float viewport,boolean vertical,boolean reverse){
+        for(Tile tile:tiles){
+            float at=base+tile.offset;
+            if(reverse)at=viewport-at-tile.extent;
+            if(at+tile.extent<0||at>viewport)continue;
+            if(tile.entry.header()){
+                float x=vertical?0:at,y=vertical?at:0;
+                float w=vertical?getWidth():tile.extent,h=vertical?tile.extent:getHeight();
+                p.setColor(alpha(fg,.13f*fgScale));c.drawRect(x,y,x+w,y+h,p);
+                text(c,shortLeague(tile.entry.league),x+w/2,y+h*.64f,
+                    vertical?Math.min(font(),h*.48f):tickerFont()*.75f,w-6*density,true,fg,Paint.Align.CENTER);
+            }else if(vertical)verticalTickerGame(c,tile.entry.game,0,at,getWidth(),tile.extent);
+            else horizontalGame(c,tile.entry.game,at,0,tile.extent,getHeight());
         }
     }
     private String shortLeague(String value){
@@ -137,18 +177,30 @@ final class OverlayView extends View {
         p.setColor(Color.WHITE);p.setAlpha(Math.round(255*fgScale));c.drawBitmap(b,null,new RectF(x+(size-w)/2,y+(size-h)/2,x+(size+w)/2,y+(size+h)/2),p);p.setAlpha(255);
     }
     private void horizontalGame(Canvas c,FeedData.Game game,float x,float y,float width,float height){
-        float pad=8*density,fs=Math.min(font(),height*.34f),small=fs*.62f;
-        float logo=profile.b("logos")?Math.min(height*.52f,28*density*profile.clamp("logoSize",50,160)/100f):0;
-        float leagueW=55*density,statusW=width*.22f;
-        float teamW=(width-leagueW-statusW-pad*3)/2f,base=y+height*.62f;
-        text(c,shortLeague(game.league),x+pad,base,small,leagueW-pad,false,fg,Paint.Align.LEFT);
-        float a=x+leagueW,b=a+teamW;
-        logo(c,game.away,a,y+(height-logo)/2,logo);
-        text(c,game.away.label(profile.b("ranks"))+" "+game.away.score,a+logo+3*density,base,fs,teamW-logo-pad,true,fg,Paint.Align.LEFT);
-        logo(c,game.home,b,y+(height-logo)/2,logo);
-        text(c,game.home.label(profile.b("ranks"))+" "+game.home.score,b+logo+3*density,base,fs,teamW-logo-pad,true,fg,Paint.Align.LEFT);
-        text(c,game.status+(game.stale?" *":""),x+width-pad,base,small,statusW,true,fg,Paint.Align.RIGHT);
-        p.setColor(alpha(fg,.22f*fgScale));c.drawRect(x+width-density,y+pad,x+width,y+height-pad,p);
+        float pad=5*density,fs=tickerFont(),logo=tickerLogo(),base=y+height*.62f;
+        float cursor=x+pad;
+        for(FeedData.Team team:new FeedData.Team[]{game.away,game.home}){
+            float tw=teamWidth(team),left=cursor;
+            if(logo>0){logo(c,team,cursor,y+(height-logo)/2,logo);cursor+=logo+3*density;}
+            String value=teamText(team);float textWidth=measured(value,fs,true);
+            text(c,value,cursor,base,fs,textWidth+1,true,fg,Paint.Align.LEFT);
+            // Advance by measured text rather than allocating a fixed-width team slot.
+            cursor=left+tw+pad;
+        }
+        text(c,statusText(game),cursor,base,fs*.67f,Math.max(1,statusWidth(game)),true,fg,Paint.Align.LEFT);
+        p.setColor(alpha(fg,.24f*fgScale));c.drawRect(x+width-density,y+pad,x+width,y+height-pad,p);
+    }
+    private void verticalTickerGame(Canvas c,FeedData.Game game,float x,float y,float width,float height){
+        float pad=5*density,fs=Math.min(font(),height*.26f),small=fs*.65f;
+        float logo=profile.b("logos")?Math.min(height*.26f,27*density*profile.clamp("logoSize",50,160)/100f):0;
+        text(c,statusText(game),x+width-pad,y+height*.18f,small,width-2*pad,true,fg,Paint.Align.RIGHT);
+        for(int i=0;i<2;i++){
+            FeedData.Team t=i==0?game.away:game.home;float cy=y+height*(i==0?.46f:.77f);
+            logo(c,t,x+pad,cy-logo/2,logo);
+            text(c,t.label(profile.b("ranks")),x+pad+(logo>0?logo+3*density:0),cy+fs*.32f,fs,Math.max(1,width*.62f-logo-pad),true,fg,Paint.Align.LEFT);
+            text(c,t.score,x+width-pad,cy+fs*.32f,fs,width*.23f,true,fg,Paint.Align.RIGHT);
+        }
+        p.setColor(alpha(fg,.22f*fgScale));c.drawRect(x+pad,y+height-density,x+width-pad,y+height,p);
     }
     private void verticalGame(Canvas c,FeedData.Game game,float x,float y,float width,float height){
         float pad=8*density,fs=Math.min(font(),height*.24f),small=fs*.68f;

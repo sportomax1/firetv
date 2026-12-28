@@ -23,14 +23,19 @@ public class FeedDataTest {
     }
     @Test public void defaultsMatchRequestedSchedule(){
         List<OverlayConfig.Profile> defaults=OverlayConfig.defaults();
-        assertEquals(3,defaults.size());
-        OverlayConfig.Profile weather=defaults.get(0),ticker=defaults.get(1),favorites=defaults.get(2);
-        assertEquals("Center right",weather.s("position"));assertEquals(50,weather.n("background"));
+        assertEquals(2,defaults.size());
+        OverlayConfig.Profile weather=defaults.get(0),ticker=defaults.get(1);
+        assertEquals("Bottom right",weather.s("position"));assertEquals(50,weather.n("background"));
         assertTrue(weather.b("sun"));assertEquals(5,weather.n("duration"));
         assertTrue(OverlayConfig.due(weather,sunday(12,15)));assertFalse(OverlayConfig.due(weather,sunday(12,16)));
         assertEquals("Bottom center",ticker.s("position"));assertEquals(1,ticker.n("leagueMask"));
         assertTrue(ticker.active(sunday(12,15)));Calendar monday=sunday(12,15);monday.add(Calendar.DATE,1);assertFalse(ticker.active(monday));
-        assertFalse(favorites.b("enabled"));
+        assertTrue(ticker.headers());assertEquals(80,ticker.n("speed"));
+        assertEquals("Full rotation",ticker.s("mode"));
+        weather.put("interval",5);
+        assertTrue(OverlayConfig.due(weather,sunday(12,10)));assertFalse(OverlayConfig.due(weather,sunday(12,11)));
+        OverlayConfig.Profile favorites=OverlayConfig.preset(OverlayConfig.FAVORITES,0);
+        assertTrue(favorites.scoreTrigger());
     }
     @Test public void overnightWindowAndCopy(){
         assertTrue(OverlayConfig.inHours(23,22,7));assertTrue(OverlayConfig.inHours(6,22,7));assertFalse(OverlayConfig.inHours(15,22,7));
@@ -57,6 +62,25 @@ public class FeedDataTest {
         assertEquals(1,FeedData.filter(games,p).size());assertEquals("#3 DUKE",games.get(0).away.label(true));
         assertEquals("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",FeedData.scoreboard(0));
         assertTrue(FeedData.collegeScoreboard(4).contains("groups=80"));assertTrue(FeedData.scoreboard(6).contains("womens-college-basketball"));
+    }
+    @Test public void tickerHeadersGroupGamesAndCanBeDisabled(){
+        FeedData.Game nfl1=new FeedData.Game();nfl1.league="NFL";
+        FeedData.Game nba=new FeedData.Game();nba.league="NBA";
+        FeedData.Game nfl2=new FeedData.Game();nfl2.league="NFL";
+        List<FeedData.Game> games=Arrays.asList(nfl1,nba,nfl2);
+        List<TickerLayout.Entry> grouped=TickerLayout.entries(games,true);
+        assertEquals(5,grouped.size());
+        assertTrue(grouped.get(0).header());assertEquals("NFL",grouped.get(0).league);
+        assertSame(nfl1,grouped.get(1).game);assertSame(nfl2,grouped.get(2).game);
+        assertTrue(grouped.get(3).header());assertEquals("NBA",grouped.get(3).league);
+        assertSame(nba,grouped.get(4).game);
+        List<TickerLayout.Entry> flat=TickerLayout.entries(games,false);
+        assertEquals(3,flat.size());assertSame(nba,flat.get(1).game);
+        for(TickerLayout.Entry entry:flat)assertFalse(entry.header());
+        assertTrue(TickerLayout.entries(Collections.emptyList(),true).isEmpty());
+        OverlayConfig.Profile p=OverlayConfig.preset(OverlayConfig.TICKER,0);
+        p.put("headers",false);
+        assertFalse(p.copy(false).headers());
     }
     @Test public void weatherDaylight()throws Exception{
         OverlayConfig.Profile p=OverlayConfig.preset(OverlayConfig.WEATHER,0);

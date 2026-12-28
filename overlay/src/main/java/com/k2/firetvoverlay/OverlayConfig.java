@@ -10,6 +10,7 @@ final class OverlayConfig {
     static final String WEATHER="weather", TICKER="ticker", FAVORITES="favorites";
     static final String[] POSITIONS={"Top left","Top center","Top right","Center left","Center right","Bottom left","Bottom center","Bottom right"};
     static final String[] LEAGUES={"NFL","NBA","NHL","MLB","NCAA Football","NCAA Men's Basketball","NCAA Women's Basketball"};
+    static final int SLOW_SPEED=80, NORMAL_SPEED=100, FAST_SPEED=140;
     static final String[] LEAGUE_PATHS={"football/nfl","basketball/nba","hockey/nhl","baseball/mlb","football/college-football","basketball/mens-college-basketball","basketball/womens-college-basketball"};
     private final SharedPreferences prefs;
     OverlayConfig(Context c){prefs=c.getSharedPreferences("k2_overlay_v2",Context.MODE_PRIVATE);}
@@ -25,7 +26,20 @@ final class OverlayConfig {
         String raw=prefs.getString("profiles",null);
         if(raw!=null)try{
             JSONArray a=new JSONArray(raw);List<Profile> list=new ArrayList<>();
-            for(int i=0;i<a.length();i++){JSONObject j=a.optJSONObject(i);if(j!=null)list.add(new Profile(j));}
+            boolean changed=false;
+            for(int i=0;i<a.length();i++){
+                JSONObject j=a.optJSONObject(i);if(j==null)continue;
+                Profile p=new Profile(j);
+                // Existing v0.2 profiles did not have a headers field. Migrate once,
+                // retaining their selected content, placement and custom speed.
+                if(p.ticker()&&!j.has("headers")){
+                    p.put("headers",true);
+                    if(p.n("speed")==100)p.put("speed",SLOW_SPEED);
+                    changed=true;
+                }
+                list.add(p);
+            }
+            if(changed)save(list);
             return list;
         }catch(Exception ignored){}
         List<Profile> list=defaults();save(list);return list;
@@ -45,7 +59,6 @@ final class OverlayConfig {
     static List<Profile> defaults(){
         List<Profile> list=new ArrayList<>();
         list.add(preset(WEATHER,0));list.add(preset(TICKER,0));
-        Profile fav=preset(FAVORITES,0);fav.put("enabled",false);list.add(fav);
         return list;
     }
     static Profile preset(String type,int league){
@@ -56,11 +69,11 @@ final class OverlayConfig {
             .put("background",50).put("foreground",100).put("color","Charcoal").put("textColor","White")
             .put("textSize",100).put("logoSize",100).put("animation","Fade").put("rounded",true)
             .put("priority",10).put("mode","Timed").put("cycles",1).put("direction","Auto")
-            .put("speed",100).put("leagueMask",1<<league).put("filter","All games").put("order","Live first")
+            .put("speed",SLOW_SPEED).put("headers",true).put("leagueMask",1<<league).put("filter","All games").put("order","Live first")
             .put("logos",true).put("ranks",true).put("todayOnly",true).put("trigger","Scheduled")
             .put("favorites","NFL:DEN,NFL:CLE,NBA:DEN,NHL:COL,MLB:COL,NCAA Football:CSU,NCAA Men's Basketball:DUKE");
         if(WEATHER.equals(type)){
-            p.put("name","Time & Weather").put("clock",true).put("weather",true).put("sun",true)
+            p.put("name","Time & Weather").put("position","Bottom right").put("clock",true).put("weather",true).put("sun",true)
                 .put("details",false).put("daylight",false).put("city","Parker, CO").put("lat",39.52).put("lon",-104.76)
                 .put("units","Fahrenheit").put("layout","Vertical");
         } else if(TICKER.equals(type)){
@@ -83,9 +96,10 @@ final class OverlayConfig {
         int n(String k){return j.optInt(k,0);}
         double d(String k){return j.optDouble(k,0);}
         int clamp(String key,int lo,int hi){return Math.min(hi,Math.max(lo,n(key)));}
-        int interval(){return clamp("interval",15,240);}
+        int interval(){return clamp("interval",1,240);}
         boolean weather(){return WEATHER.equals(s("type"));}
         boolean ticker(){return TICKER.equals(s("type"));}
+        boolean headers(){return j.optBoolean("headers",true);}
         boolean favorites(){return FAVORITES.equals(s("type"));}
         boolean continuous(){return ticker()&&"Continuous".equals(s("mode"));}
         boolean scoreTrigger(){return favorites()&&"Score changes".equals(s("trigger"));}

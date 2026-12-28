@@ -12,6 +12,7 @@ import android.text.InputType;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
+import org.json.JSONObject;
 
 public final class SettingsActivity extends Activity {
     static volatile boolean visible=false;
@@ -34,7 +35,8 @@ public final class SettingsActivity extends Activity {
     @Override protected void onPause(){visible=false;super.onPause();}
     @Override public void onBackPressed(){
         if("home".equals(page)){super.onBackPressed();return;}
-        if("general".equals(page)||"profile".equals(page)){page="home";selected=null;}
+        if("simple".equals(page)||"advancedHome".equals(page)){page="home";selected=null;}
+        else if("general".equals(page)||"profile".equals(page)){page="advancedHome";selected=null;}
         else page="profile";
         render();
     }
@@ -45,7 +47,7 @@ public final class SettingsActivity extends Activity {
         root.setPadding(dp(28),dp(16),dp(28),dp(15));
         TextView heading=label("K2 Overlay",30,INK,true);root.addView(heading);
         String subtitle="home".equals(page)?"TV overlays  •  "+(config.enabled()?"Automatic enabled":"Automatic disabled")+
-            "  •  "+(Settings.canDrawOverlays(this)?"Permission granted":"Permission required"):"general".equals(page)?"General settings":name()+"  /  "+("profile".equals(page)?"Settings":page);
+            "  •  "+(Settings.canDrawOverlays(this)?"Permission granted":"Permission required"):"general".equals(page)?"General settings":"advancedHome".equals(page)?"More settings":"simple".equals(page)?name():name()+"  /  "+("profile".equals(page)?"Settings":page);
         root.addView(label(subtitle,15,MUTED,false));
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setFocusable(false);
         scroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -53,7 +55,8 @@ public final class SettingsActivity extends Activity {
         scroll.addView(list,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         root.addView(label("D-pad to navigate  •  Select to change  •  Back to return",12,MUTED,false));
         setContentView(root);
-        if("home".equals(page))home();else if("general".equals(page))general();else if("profile".equals(page))profileMenu();
+        if("home".equals(page))home();else if("simple".equals(page))simpleMenu();
+        else if("advancedHome".equals(page))advancedHome();else if("general".equals(page))general();else if("profile".equals(page))profileMenu();
         else if("Schedule".equals(page))schedule();else if("Appearance".equals(page))appearance();else if("Content".equals(page))content();
         View focus=oldFocus==null?null:list.findViewWithTag(oldFocus);
         if(focus==null)focus=list.getChildCount()>0?firstButton(list):null;
@@ -66,11 +69,15 @@ public final class SettingsActivity extends Activity {
     private GradientDrawable bg(int color,boolean focus){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(7));g.setStroke(dp(focus?2:1),focus?ACCENT:0xff32445a);return g;
     }
-    private void row(String key,String label,String detail,Runnable action){
+    private Button button(String key,String label,String detail,Runnable action){
         Button b=new Button(this);b.setTag(key);b.setText(label+(detail.isEmpty()?"":"    •    "+detail));b.setTextColor(INK);b.setTextSize(17);
         b.setAllCaps(false);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);b.setPadding(dp(16),dp(8),dp(16),dp(8));b.setMinHeight(dp(50));b.setFocusable(true);
         StateListDrawable states=new StateListDrawable();states.addState(new int[]{android.R.attr.state_focused},bg(FOCUS,true));states.addState(new int[]{android.R.attr.state_pressed},bg(FOCUS,true));states.addState(new int[]{},bg(PANEL,false));b.setBackground(states);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);list.addView(b,lp);b.setOnClickListener(v->action.run());
+        b.setOnClickListener(v->action.run());return b;
+    }
+    private void row(String key,String label,String detail,Runnable action){
+        Button b=button(key,label,detail,action);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);list.addView(b,lp);
     }
     private void section(String title){TextView t=label(title,14,ACCENT,true);t.setPadding(0,dp(12),0,dp(7));list.addView(t);}
     private void note(String title){TextView t=label(title,14,MUTED,false);t.setPadding(dp(4),dp(6),dp(4),dp(12));list.addView(t);}
@@ -88,7 +95,128 @@ public final class SettingsActivity extends Activity {
         try{requestedPermission=true;startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
         catch(Exception e){requestedPermission=false;new AlertDialog.Builder(this).setTitle("Overlay permission").setMessage("This Fire OS version may not provide the permission screen. From your computer, run: adb shell appops set com.k2.firetvoverlay SYSTEM_ALERT_WINDOW allow").setPositiveButton("OK",null).show();}
     }
+    // MVP: two primary profiles and direct settings; advanced/custom profiles remain accessible.
+    private OverlayConfig.Profile primary(String type){
+        for(OverlayConfig.Profile p:profiles)if(type.equals(p.s("type")))return p;
+        return null;
+    }
+    private void openPrimary(String type){
+        OverlayConfig.Profile p=primary(type);
+        if(p==null){p=OverlayConfig.preset(type,0);p.put("enabled",false);profiles.add(p);config.save(profiles);}
+        selected=p.s("id");go("simple");
+    }
     private void home(){
+        if(!Settings.canDrawOverlays(this))row("permission","Grant display-over-apps permission","Required",this::permission);
+        OverlayConfig.Profile weather=primary(OverlayConfig.WEATHER),sports=primary(OverlayConfig.TICKER);
+        section("Overlay profiles");
+        row("weather-main","Time & weather",weather==null?"Off":on(weather.b("enabled"))+"  /  Every "+weather.interval()+" min  /  "+weather.s("position"),()->openPrimary(OverlayConfig.WEATHER));
+        row("sports-main","Sports ticker",sports==null?"Off":on(sports.b("enabled"))+"  /  "+leagueSummary(sports)+"  /  "+daysLabel(sports.n("days")),()->openPrimary(OverlayConfig.TICKER));
+        section("Startup");
+        row("master","Automatic overlays",on(config.enabled()),()->{
+            config.set("enabled",!config.enabled());
+            if(config.enabled()&&Settings.canDrawOverlays(this))OverlayService.send(this,OverlayService.START,null);
+            else if(!config.enabled())OverlayService.send(this,OverlayService.STOP,null);
+            render();
+        });
+        row("boot","Start automatically after Fire TV restart",on(config.boot()),()->{config.set("boot",!config.boot());render();});
+        row("more","More settings","Custom profiles and advanced options",()->go("advancedHome"));
+        note("Settings save automatically. Press Back to resume scheduled overlays.");
+    }
+    private void simpleMenu(){
+        OverlayConfig.Profile p=current();
+        if(p==null){go("home");return;}
+        row("back","‹ Overlay profiles","",()->go("home"));
+        toggle(p,"enabled","Enabled");
+        row("preview","Preview now","",()->{
+            if(!Settings.canDrawOverlays(this)){permission();return;}
+            OverlayService.send(this,OverlayService.PREVIEW,p.s("id"));
+        });
+        if(p.weather()){
+            section("Show");
+            toggle(p,"clock","Time");
+            toggle(p,"weather","Weather");
+            toggle(p,"sun","Sunrise & sunset");
+            row("location","Weather location",p.s("city"),()->locationSearch(p));
+            section("When");
+            simpleFrequency(p);
+            numberList(p,"duration","Display for",new int[]{3,5,10,15,30,60}," sec");
+            row("position","Position",p.s("position"),()->pick("Position",OverlayConfig.POSITIONS,p.s("position"),v->{p.position(v);save();}));
+        }else{
+            section("Leagues (select any)");
+            leagueButtons(p);
+            section("When");
+            row("days","Show on",daysLabel(p.n("days")),()->mask(p,"days","Show on",new String[]{"Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"}));
+            simpleFrequency(p);
+            String[] positions={"Bottom center","Top center","Center left","Center right"};
+            String[] labels={"Bottom","Top","Left","Right"};
+            int i=Arrays.asList(positions).indexOf(p.s("position"));
+            row("position","Ticker location",i<0?p.s("position"):labels[i],()->pick("Ticker location",labels,i<0?"":labels[i],v->{p.position(positions[Arrays.asList(labels).indexOf(v)]);save();}));
+            int speed=p.n("speed");
+            row("speed","Scroll speed",speed==OverlayConfig.SLOW_SPEED?"Slow":speed==OverlayConfig.NORMAL_SPEED?"Normal":speed==OverlayConfig.FAST_SPEED?"Fast":speed+" dp/sec",
+                ()->pick("Scroll speed",new String[]{"Slow","Normal","Fast"},speed==OverlayConfig.SLOW_SPEED?"Slow":speed==OverlayConfig.NORMAL_SPEED?"Normal":"Fast",v->{p.put("speed","Slow".equals(v)?OverlayConfig.SLOW_SPEED:"Normal".equals(v)?OverlayConfig.NORMAL_SPEED:OverlayConfig.FAST_SPEED);save();}));
+            row("headers","League dividers",on(p.headers()),()->{p.put("headers",!p.headers());save();});
+        }
+        number(p,"background","Background opacity",0,100,5,"%");
+    }
+    private void simpleFrequency(OverlayConfig.Profile p){
+        LinkedHashSet<Integer> values=new LinkedHashSet<>(Arrays.asList(1,5,10,15,30,60,p.interval()));
+        List<Integer> times=new ArrayList<>(values);Collections.sort(times);
+        List<String> labels=new ArrayList<>();List<Integer> minutes=new ArrayList<>();
+        if(p.ticker()){labels.add("Continuous");minutes.add(0);}
+        for(int v:times){labels.add("Every "+v+" min");minutes.add(v);}
+        String now=p.continuous()?"Continuous":"Every "+p.interval()+" min";
+        row("interval","Frequency",now,()->pick("Frequency",labels.toArray(new String[0]),now,v->{
+            int n=minutes.get(labels.indexOf(v));
+            if(n==0)p.put("mode","Continuous");
+            else {p.put("interval",n);if(p.ticker())p.put("mode","Full rotation").put("cycles",1);}
+            save();
+        }));
+        if(p.ticker())note(p.continuous()?"Runs throughout selected days (pauses for other overlays).":("Timed".equals(p.s("mode"))?"Existing custom duration: "+p.n("duration")+" seconds. Selecting frequency changes to one rotation.":"Scrolls through "+p.clamp("cycles",1,5)+" complete rotation(s) each time."));
+    }
+    private void leagueButtons(OverlayConfig.Profile p){
+        String[] labels={"NFL","NBA","NHL","MLB","College football","College basketball"};
+        for(int i=0;i<labels.length;i+=2){
+            LinearLayout pair=new LinearLayout(this);pair.setOrientation(LinearLayout.HORIZONTAL);
+            for(int j=i;j<i+2;j++){
+                final int bit=j;
+                // College basketball is men's by default; the women's feed remains available
+                // in the advanced settings without silently clearing an existing selection.
+                boolean checked=(p.n("leagueMask")&(1<<bit))!=0;
+                Button b=button("league-"+bit,labels[bit],checked?"On":"Off",()->{p.put("leagueMask",p.n("leagueMask")^(1<<bit));save();});
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+                lp.bottomMargin=dp(7);if(j==i)lp.rightMargin=dp(7);pair.addView(b,lp);
+            }
+            list.addView(pair,new LinearLayout.LayoutParams(-1,-2));
+        }
+        if((p.n("leagueMask")&64)!=0)row("women","Women's college basketball","On",()->{p.put("leagueMask",p.n("leagueMask")&~64);save();});
+    }
+    private void locationSearch(OverlayConfig.Profile p){
+        edit("Search city or ZIP code",p.s("city"),InputType.TYPE_CLASS_TEXT,q->{
+            String query=q.trim();
+            if(query.length()<2){Toast.makeText(this,"Enter a city or ZIP code",Toast.LENGTH_SHORT).show();return;}
+            AlertDialog progress=new AlertDialog.Builder(this).setTitle("Finding location…").setMessage("Searching for "+query).setNegativeButton("Cancel",null).create();
+            progress.show();
+            new Thread(()->{
+                try{
+                    List<FeedRepository.Location> locations=FeedRepository.searchLocations(query);
+                    runOnUiThread(()->{
+                        if(isFinishing()||isDestroyed()||!progress.isShowing())return;
+                        progress.dismiss();
+                        if(locations.isEmpty()){Toast.makeText(this,"No matches. Try a more specific city or ZIP.",Toast.LENGTH_LONG).show();return;}
+                        String[] names=new String[locations.size()];for(int i=0;i<names.length;i++)names[i]=locations.get(i).label;
+                        new AlertDialog.Builder(this).setTitle("Choose location").setItems(names,(d,i)->{
+                            FeedRepository.Location l=locations.get(i);
+                            p.put("city",l.label).put("lat",l.latitude).put("lon",l.longitude);save();
+                        }).setNegativeButton("Cancel",null).show();
+                    });
+                }catch(Exception e){
+                    runOnUiThread(()->{if(isFinishing()||isDestroyed()||!progress.isShowing())return;progress.dismiss();Toast.makeText(this,"Location search unavailable. Your previous location is unchanged.",Toast.LENGTH_LONG).show();});
+                }
+            },"k2-location-search").start();
+        });
+    }
+    private void advancedHome(){
+        row("back","‹ Main settings","",()->go("home"));
         if(!Settings.canDrawOverlays(this))row("permission","Grant display-over-apps permission","Required",this::permission);
         row("master","Automatic overlays",on(config.enabled()),()->{config.set("enabled",!config.enabled());if(config.enabled()&&Settings.canDrawOverlays(this))OverlayService.send(this,OverlayService.START,null);else if(!config.enabled())OverlayService.send(this,OverlayService.STOP,null);render();});
         section("Your overlays");
@@ -109,7 +237,7 @@ public final class SettingsActivity extends Activity {
         }).setNegativeButton("Cancel",null).show();
     }
     private void general(){
-        row("back","‹ Back","",()->go("home"));
+        row("back","‹ Back","",()->go("advancedHome"));
         row("boot","Start after reboot",on(config.boot()),()->{config.set("boot",!config.boot());render();});
         row("quiet","Quiet hours",on(config.quiet()),()->{config.set("quiet",!config.quiet());reloadService();render();});
         if(config.quiet()){
@@ -123,7 +251,7 @@ public final class SettingsActivity extends Activity {
     }
     private void profileMenu(){
         final OverlayConfig.Profile p=current();if(p==null){go("home");return;}
-        row("back","‹ All overlays","",()->go("home"));
+        row("back","‹ All overlays","",()->go("advancedHome"));
         toggle(p,"enabled","Enabled");
         row("preview","Preview now","Show configured overlay",()->{
             if(!Settings.canDrawOverlays(this)){permission();return;}
@@ -134,14 +262,14 @@ public final class SettingsActivity extends Activity {
         row("appearance","Appearance & placement",p.s("position")+" / "+p.n("background")+"% background",()->go("Appearance"));
         row("content","Content & data",p.weather()?p.s("city"):leagueSummary(p),()->go("Content"));
         row("duplicate","Duplicate overlay","Make a separate configuration",()->{OverlayConfig.Profile copy=p.copy(true);profiles.add(copy);selected=copy.s("id");save();});
-        row("delete","Delete overlay","",()->new AlertDialog.Builder(this).setTitle("Delete "+p.s("name")+"?").setPositiveButton("Delete",(d,w)->{profiles.remove(p);selected=null;page="home";save();}).setNegativeButton("Cancel",null).show());
+        row("delete","Delete overlay","",()->new AlertDialog.Builder(this).setTitle("Delete "+p.s("name")+"?").setPositiveButton("Delete",(d,w)->{profiles.remove(p);selected=null;page="advancedHome";save();}).setNegativeButton("Cancel",null).show());
     }
     private void schedule(){
         OverlayConfig.Profile p=current();if(p==null){go("home");return;}
         row("back","‹ Overlay settings","",()->go("profile"));
         if(p.favorites())choose(p,"trigger","Trigger",new String[]{"Scheduled","Score changes"});
         if(p.ticker())choose(p,"mode","Display mode",new String[]{"Timed","Full rotation","Continuous"});
-        if(!p.continuous()&&!p.scoreTrigger())number(p,"interval","Frequency",15,240,15," min");
+        if(!p.continuous()&&!p.scoreTrigger())numberList(p,"interval","Frequency",new int[]{1,5,10,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240}," min");
         if(!p.ticker()||"Timed".equals(p.s("mode")))numberList(p,"duration","Display duration",new int[]{3,5,8,10,15,20,30,45,60,90,120,180}," sec");
         if(p.ticker()&&"Full rotation".equals(p.s("mode")))number(p,"cycles","Complete rotations",1,5,1,"");
         if(p.scoreTrigger())note("Favorite scores are checked every minute while enabled. First check establishes a baseline; later score or game-state changes trigger an alert.");
@@ -169,6 +297,7 @@ public final class SettingsActivity extends Activity {
         if(p.ticker()){
             choose(p,"direction","Scroll direction",new String[]{"Auto","Left","Right","Up","Down"});
             number(p,"speed","Scroll speed",35,240,5," dp/sec");
+            toggle(p,"headers","League headers / dividers");
         }
         toggle(p,"rounded","Rounded corners");
         choose(p,"animation","Entrance animation",new String[]{"None","Fade","Slide"});
