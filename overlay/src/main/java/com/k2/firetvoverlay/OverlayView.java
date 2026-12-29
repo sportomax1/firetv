@@ -91,32 +91,33 @@ final class OverlayView extends View {
     private static final class Line {String text;boolean strong;Line(String text,boolean strong){this.text=text;this.strong=strong;}}
     private void drawWeather(Canvas c){
         FeedData.Weather w=data.weather;
-        List<Line> lines=new ArrayList<>();
-        if(profile.b("clock"))lines.add(new Line(FeedData.time(new Date(),TimeZone.getDefault()),true));
+        float pad=8*density;
+        float h=getHeight(),width=getWidth();
+        float primary=Math.min(28*density,h*.36f)*profile.clamp("textSize",60,180)/100f;
+        float secondary=Math.min(14*density,h*.19f)*profile.clamp("textSize",60,180)/100f;
+        float baseline=pad+primary;
+        float right=width-pad;
+
+        // Compact top-left card: time and current temperature on one line,
+        // date beneath. Sunrise/sunset and extended forecast details are omitted.
+        if(profile.b("clock")){
+            text(c,FeedData.time(new Date(),TimeZone.getDefault()),pad,baseline,primary,width*.58f,true,fg,Paint.Align.LEFT);
+        }
         if(profile.b("weather")){
-            lines.add(new Line(w==null?"Weather unavailable":w.temperature+"  "+w.condition,true));
-            lines.add(new Line(profile.s("city")+(w!=null&&w.stale?" · cached":""),false));
-        }
-        if(profile.b("details"))lines.add(new Line(w==null?"Feels / High / Low unavailable":"Feels "+w.feels+"  H "+w.high+"  L "+w.low,false));
-        if(profile.b("sun")){
-            lines.add(new Line("Sunrise  "+(w==null?"—":w.sunrise),false));
-            lines.add(new Line("Sunset   "+(w==null?"—":w.sunset),false));
-        }
-        if(profile.b("daylight"))lines.add(new Line("Daylight left  "+(w==null?"—":w.daylight),false));
-        if(lines.isEmpty())lines.add(new Line("No content selected",false));
-        if(w!=null&&w.stale&&!profile.b("weather"))lines.add(new Line("Cached weather",false));
-        float pad=10*density;boolean horizontal="Horizontal".equals(profile.s("layout"));
-        int columns=horizontal&&lines.size()>2?2:1,rows=(lines.size()+columns-1)/columns;
-        float row=(getHeight()-2*pad)/Math.max(1,rows),col=(getWidth()-2*pad)/columns;
-        for(int i=0;i<lines.size();i++){
-            Line l=lines.get(i);int x=i/rows,y=i%rows;
-            float base=Math.min(row*.70f,(l.strong?25:17)*density*profile.clamp("textSize",60,180)/100f);
-            float left=pad+x*col;
-            // Use an actual weather glyph, with condition text beside it.
-            if(w!=null&&profile.b("weather")&&l.text.startsWith(w.temperature)&&col>100*density){
-                float radius=Math.min(row*.20f,9*density);weatherIcon(c,left+radius,pad+y*row+row*.50f,radius,w);left+=radius*2+5*density;
+            String temperature=w==null?"Weather unavailable":w.temperature;
+            float weatherWidth=measured(temperature,primary,true);
+            float radius=Math.min(9*density,primary*.34f);
+            if(w!=null&&w.code>=0){
+                weatherIcon(c,right-weatherWidth-radius-5*density,baseline-primary*.38f,radius,w);
             }
-            text(c,l.text,left,pad+y*row+row*.72f,Math.max(8,base),pad+(x+1)*col-left-3*density,l.strong,fg,Paint.Align.LEFT);
+            text(c,temperature,right,baseline,primary,width*.48f,true,fg,Paint.Align.RIGHT);
+        }
+        if(profile.b("date")){
+            String date=new java.text.SimpleDateFormat("EEE, MMM d",Locale.getDefault()).format(new Date());
+            text(c,date,pad,h-pad,secondary,width*.88f,false,fg,Paint.Align.LEFT);
+        }
+        if(!profile.b("clock")&&!profile.b("weather")&&!profile.b("date")){
+            text(c,"No content selected",pad,h/2f,secondary,width-2*pad,true,fg,Paint.Align.LEFT);
         }
     }
     private void weatherIcon(Canvas c,float x,float y,float r,FeedData.Weather w){
