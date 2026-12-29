@@ -25,8 +25,10 @@ public class FeedDataTest {
         List<OverlayConfig.Profile> defaults=OverlayConfig.defaults();
         assertEquals(2,defaults.size());
         OverlayConfig.Profile weather=defaults.get(0),ticker=defaults.get(1);
-        assertEquals("Bottom right",weather.s("position"));assertEquals(50,weather.n("background"));
-        assertTrue(weather.b("sun"));assertEquals(5,weather.n("duration"));
+        assertEquals("Top left",weather.s("position"));assertEquals(50,weather.n("background"));
+        assertEquals(24,weather.n("width"));assertEquals(12,weather.n("height"));
+        assertTrue(weather.b("clock"));assertTrue(weather.b("weather"));assertTrue(weather.b("date"));
+        assertFalse(weather.b("sun"));assertFalse(weather.b("details"));assertFalse(weather.b("daylight"));assertEquals(5,weather.n("duration"));
         assertTrue(OverlayConfig.due(weather,sunday(12,15)));assertFalse(OverlayConfig.due(weather,sunday(12,16)));
         assertEquals("Bottom center",ticker.s("position"));assertEquals(1,ticker.n("leagueMask"));
         assertTrue(ticker.active(sunday(12,15)));Calendar monday=sunday(12,15);monday.add(Calendar.DATE,1);assertFalse(ticker.active(monday));
