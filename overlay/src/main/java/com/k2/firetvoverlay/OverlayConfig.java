@@ -30,6 +30,15 @@ final class OverlayConfig {
             for(int i=0;i<a.length();i++){
                 JSONObject j=a.optJSONObject(i);if(j==null)continue;
                 Profile p=new Profile(j);
+                // Migrate existing weather profiles to the compact top-left clock,
+                // temperature and date layout. Preserve their schedule and location.
+                if(p.weather()&&!j.has("date")){
+                    p.put("date",true).put("sun",false);
+                    if("Bottom right".equals(p.s("position"))&&p.n("width")==23&&p.n("height")==27){
+                        p.put("position","Top left").put("width",24).put("height",12);
+                    }
+                    changed=true;
+                }
                 // Existing v0.2 profiles did not have a headers field. Migrate once,
                 // retaining their selected content, placement and custom speed.
                 if(p.ticker()&&!j.has("headers")){
@@ -73,7 +82,7 @@ final class OverlayConfig {
             .put("logos",true).put("ranks",true).put("todayOnly",true).put("trigger","Scheduled")
             .put("favorites","NFL:DEN,NFL:CLE,NBA:DEN,NHL:COL,MLB:COL,NCAA Football:CSU,NCAA Men's Basketball:DUKE");
         if(WEATHER.equals(type)){
-            p.put("name","Time & Weather").put("position","Bottom right").put("clock",true).put("weather",true).put("sun",true)
+            p.put("name","Time & Weather").put("position","Top left").put("width",24).put("height",12).put("clock",true).put("weather",true).put("date",true).put("sun",false)
                 .put("details",false).put("daylight",false).put("city","Parker, CO").put("lat",39.52).put("lon",-104.76)
                 .put("units","Fahrenheit").put("layout","Vertical");
         } else if(TICKER.equals(type)){
