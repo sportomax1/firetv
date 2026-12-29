@@ -135,7 +135,7 @@ public final class SettingsActivity extends Activity {
             section("Show");
             toggle(p,"clock","Time");
             toggle(p,"weather","Weather");
-            toggle(p,"sun","Sunrise & sunset");
+            toggle(p,"date","Date");
             row("location","Weather location",p.s("city"),()->locationSearch(p));
             section("When");
             simpleFrequency(p);
@@ -309,7 +309,7 @@ public final class SettingsActivity extends Activity {
         if(p.weather()){
             toggle(p,"clock","Current time");
             toggle(p,"weather","Temperature / conditions");
-            toggle(p,"sun","Sunrise / sunset");
+            toggle(p,"date","Date");
             toggle(p,"details","Feels like / high / low");
             toggle(p,"daylight","Daylight remaining");
             choose(p,"units","Temperature units",new String[]{"Fahrenheit","Celsius"});
