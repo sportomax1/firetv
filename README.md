@@ -64,12 +64,12 @@ One APK, package `com.k2.firetvoverlay`. The existing `com.k2.firetvlauncher` la
 
 | Profile | Active days / interval | Location | Appearance |
 | --- | --- | --- | --- |
-| Time & Weather | Daily at :00, :15, :30, :45; 5 seconds | Bottom right | Parker CO temperature, current time, conditions, sunrise/sunset; 50% dark background, 100% content |
+| Time & Weather | Daily at :00, :15, :30, :45; 5 seconds | Top left | Compact current time, temperature/weather icon and date; no sunrise/sunset; 50% dark background, 100% content |
 | NFL ticker | Sunday only, every 15 minutes; one complete scroll; today's games | Bottom center | Compact horizontal games, league headers, slow 80 dp/s scroll, both teams and logos, quarter/clock or kickoff/final; 85% dark background |
 
 The main screen has two overlay profiles, **Time & weather** and **Sports ticker**, with individual enable switches. Select one to edit the essential settings directly; no separate Content, Schedule or Appearance pages are required. Changes save automatically.
 
-- **Time & weather:** show/hide time, temperature/conditions and sunrise/sunset; search a city or ZIP using Open-Meteo; frequency, display duration, position and background opacity. The default location is Parker, CO. Clock time follows the Fire TV timezone.
+- **Time & weather:** compact top-left display with time, current temperature/weather icon and date. Sunrise/sunset and extended weather details are not shown by default. Settings include individual time, weather and date toggles, city/ZIP search using Open-Meteo, frequency, display duration, position and background opacity. The default location is Parker, CO. Clock time follows the Fire TV timezone. Existing 15-minute frequency and 5-second display duration are unchanged.
 - **Sports ticker:** inline multi-select NFL, NBA, NHL, MLB, college football and men's college basketball; active weekdays; frequency or continuous mode; top/bottom/left/right; slow/normal/fast scroll; league dividers; background opacity. Scheduled mode shows one complete rotation; continuous mode repeats on selected days and yields to scheduled cards.
 - **Startup:** automatic overlays master switch and start after Fire TV restart. Use Preview now to test your overlay immediately.
 - **More settings:** preserves the older advanced controls, existing saved profiles, women's college basketball, favorite-team alerts, multiple profiles, custom schedules, filters, foreground opacity, sizing and animation. No saved profiles are removed. Existing v0.2 tickers receive league headers and the slow 80 dp/s default if their prior speed was 100; previously customized speeds remain. Existing weather positioning is preserved.
