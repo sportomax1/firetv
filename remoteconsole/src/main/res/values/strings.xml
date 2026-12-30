@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">K2 Remote Console</string>
+    <string name="service_description">Optional remote diagnostics. Four quick Center presses toggle a passive overlay. Keys are not consumed. No screen content, network access, or saved history.</string>
+</resources>

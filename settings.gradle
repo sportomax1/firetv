@@ -4,4 +4,4 @@ rootProject.name = 'K2FireTVLauncher'
 include ':app'
 
 include ':overlay'
-
+include ':remoteconsole'

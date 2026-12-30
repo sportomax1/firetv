@@ -34,8 +34,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build launcher and overlay; run overlay unit tests
-        run: gradle --no-daemon :app:assembleDebug :overlay:testDebugUnitTest :overlay:assembleDebug
+      - name: Build all APKs; run unit tests
+        run: gradle --no-daemon :app:assembleDebug :overlay:testDebugUnitTest :overlay:assembleDebug :remoteconsole:testDebugUnitTest :remoteconsole:assembleDebug
 
       - name: Upload launcher APK
         uses: actions/upload-artifact@v4
@@ -48,3 +48,13 @@ jobs:
         with:
           name: K2-Fire-TV-Overlay-debug
           path: overlay/build/outputs/apk/debug/overlay-debug.apk
+
+      - name: Test remote console browser trigger
+        run: node docs/remote-console.test.cjs
+
+      - name: Upload remote console APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: K2-Fire-TV-Remote-Console-debug
+          path: remoteconsole/build/outputs/apk/debug/remoteconsole-debug.apk
+          if-no-files-found: error
