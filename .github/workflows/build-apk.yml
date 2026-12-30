@@ -50,7 +50,7 @@ jobs:
           path: overlay/build/outputs/apk/debug/overlay-debug.apk
 
       - name: Test remote console browser trigger
-        run: node docs/remote-console.test.cjs
+        run: node docs/remote-console.test.cjs && node remoteconsole/adb-bridge.test.cjs
 
       - name: Upload remote console APK
         uses: actions/upload-artifact@v4

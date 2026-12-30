@@ -3,7 +3,7 @@ class CenterSequence {
   constructor(){this.reset();}
   reset(){this.count=0;this.activeCode=-1;this.firstUp=this.lastUp=this.activeDown=-1;this.repeated=false;}
   accept(code,action,repeat,down,time,canceled=false){
-    if(code!==23&&code!==66){this.reset();return false;}
+    if(code!==23&&code!==66&&code!==160){this.reset();return false;}
     if(action===0){
       if(repeat!==0){this.repeated=true;return false;}
       if(this.activeCode!==-1||(this.lastUp>=0&&(time<this.lastUp||time-this.lastUp>1000)))this.reset();
@@ -57,3 +57,4 @@ if(typeof document!=="undefined"){
   document.getElementById("reset").onclick=()=>{cancelHeld();visible=false;rows=[];previous=-1;render();document.activeElement.blur();};
   render();
 }
+

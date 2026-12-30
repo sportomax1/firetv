@@ -1,6 +1,18 @@
 # K2 Remote Console
 
-Standalone diagnostic APK for Android-based Fire TV, including the AFTMM / Fire TV Stick 4K. No dependencies on K2 Launcher or K2 Overlay. Nothing appears automatically, and no boot receiver or network permission is requested.
+Standalone diagnostic APK for Android-based Fire TV, including the AFTMM / Fire TV Stick 4K. No dependencies on K2 Launcher or K2 Overlay. Nothing appears automatically, and no boot receiver or network permission is requested. The optional ADB bridge requests Android overlay permission.
+
+## Fire OS 6 / AFTMM: ADB bridge (recommended)
+
+Version 1.1 adds a Windows monitor for Fire OS 6 devices where the accessibility service does not bind. Keep ADB debugging enabled, the PC awake, and both on the same trusted local network. Requires Node.js. Run from the repository:
+
+    git pull
+    set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+    set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
+    set "TV=192.168.0.3:5555"
+    "%USERPROFILE%\build-tools\gradle-8.9\bin\gradle.bat" :remoteconsole:assembleDebug && "%ADB%" connect %TV% && "%ADB%" -s %TV% install -r "remoteconsole\build\outputs\apk\debug\remoteconsole-debug.apk" && remoteconsole\start-remote-console.cmd
+
+The monitor grants overlay permission only to K2 Remote Console, finds the Amazon Fire TV Remote input device and watches its raw events. It runs until Ctrl+C, which hides the console. Four quick physical Center (KEY_KPENTER) taps show/hide the panel. A two-minute idle safety timeout also hides the panel. No accessibility service is required in this mode. Use only one mode at a time; disable K2 accessibility if previously enabled. No button events are saved or uploaded. Power/mic were not observed in the AFTMM sample. On a lost ADB connection, restart the monitor. Diagnose overlay permission/display with `adb -s 192.168.0.3:5555 logcat -d -s K2AdbConsole:I`.
 
 ## Trigger
 

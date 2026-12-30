@@ -9,7 +9,7 @@ final class CenterSequence {
     private boolean repeated;
 
     boolean accept(int code, int action, int repeat, long down, long time, boolean canceled) {
-        if (code != CENTER && code != ENTER) {
+        if (code != CENTER && code != ENTER && code != 160) {
             reset(); // Any other delivered key invalidates the sequence.
             return false;
         }

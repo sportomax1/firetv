@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
         root.addView(title);
         status = text("", 20, 0xFFC0D4E9);
         root.addView(status);
-        root.addView(text("Enable the optional K2 accessibility service, then return to your normal Fire TV app.\n\n"
+        root.addView(text("Fire OS 6: run start-remote-console.cmd on your Windows PC. Newer devices may use the optional accessibility service.\n\n"
             + "Press the round Center / Select button four times quickly to show the console. Press it four more times to hide it. "
             + "A different detected key breaks the sequence. All keys still reach the current app.\n\n"
             + "The console is hidden by default. It retains only the latest 12 events while visible. "
@@ -43,12 +43,16 @@ public final class MainActivity extends Activity {
         done.setText("Return to Fire TV");
         done.setOnClickListener(v -> finish());
         root.addView(done);
+        Button hide = new Button(this);
+        hide.setText("Emergency hide ADB overlay");
+        hide.setOnClickListener(v -> stopService(new Intent(this, AdbConsoleService.class)));
+        root.addView(hide);
         setContentView(root);
         settings.requestFocus();
     }
     @Override protected void onResume() {
         super.onResume();
-        status.setText(RemoteConsoleService.connected ? "Service connected — ready for Center ×4" : "Service not connected — enable it below");
+        status.setText(RemoteConsoleService.connected ? "Service connected — ready for Center ×4" : "ADB bridge mode: start the Windows monitor; or enable accessibility");
     }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView text(String value, int sp, int color) {
