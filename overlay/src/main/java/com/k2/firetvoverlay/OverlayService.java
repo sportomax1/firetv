@@ -13,7 +13,7 @@ import java.util.concurrent.*;
 
 public final class OverlayService extends Service {
     private static final String TAG="K2Overlay", CHANNEL="k2_overlay_service";
-    static final String RELOAD="reload", PREVIEW="preview", HIDE="hide", STOP="stop", START="start";
+    static final String RELOAD="reload", PREVIEW="preview", PREVIEW_SCORES="preview_scores", HIDE="hide", STOP="stop", START="start";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService loads=Executors.newFixedThreadPool(2);
     private final List<Request> queue=new ArrayList<>();
@@ -70,6 +70,11 @@ public final class OverlayService extends Service {
             if(active!=null&&!active.manual)closeActive();
         }
         if(HIDE.equals(action)){queue.clear();closeActive();}
+        if(PREVIEW_SCORES.equals(action)){
+            OverlayConfig.Profile p=OverlayConfig.sportsPreview(config.load());
+            queue.clear();closeActive();enqueue(new Request(p,true,null));
+            Log.i(TAG,"Manual scores requested: "+p.s("name"));
+        }
         if(PREVIEW.equals(action)){
             String id=intent.getStringExtra("id");OverlayConfig.Profile p=null;
             for(OverlayConfig.Profile candidate:profiles)if(id!=null&&id.equals(candidate.s("id"))){p=candidate;break;}

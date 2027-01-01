@@ -111,6 +111,12 @@ public final class SettingsActivity extends Activity {
         section("Overlay profiles");
         row("weather-main","Time & weather",weather==null?"Off":on(weather.b("enabled"))+"  /  Every "+weather.interval()+" min  /  "+weather.s("position"),()->openPrimary(OverlayConfig.WEATHER));
         row("sports-main","Sports ticker",sports==null?"Off":on(sports.b("enabled"))+"  /  "+leagueSummary(sports)+"  /  "+daysLabel(sports.n("days")),()->openPrimary(OverlayConfig.TICKER));
+        section("On demand");
+        row("scores-now","Show K2 Scores","Manual sports ticker",()->{
+            if(!Settings.canDrawOverlays(this)){permission();return;}
+            OverlayService.send(this,OverlayService.PREVIEW_SCORES,null);
+        });
+        note("Try the microphone remote command: Open K2 Scores. Alexa recognition of sideloaded apps varies by Fire TV.");
         section("Startup");
         row("master","Automatic overlays",on(config.enabled()),()->{
             config.set("enabled",!config.enabled());

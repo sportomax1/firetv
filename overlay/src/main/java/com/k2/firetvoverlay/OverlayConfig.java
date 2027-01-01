@@ -65,6 +65,13 @@ final class OverlayConfig {
         int minute=now.get(Calendar.HOUR_OF_DAY)*60+now.get(Calendar.MINUTE);
         return p.b("enabled")&&p.active(now)&&minute%p.interval()==0;
     }
+    // Match the primary sports profile in Settings. A manual request deliberately
+    // ignores the profile's automatic enable/day/hour flags without editing them.
+    static Profile sportsPreview(List<Profile> profiles){
+        for(Profile p:profiles)if(p.ticker())return p.copy(false);
+        // A deleted ticker should not prevent on-demand scores or recreate a saved profile.
+        return preset(TICKER,0);
+    }
     static List<Profile> defaults(){
         List<Profile> list=new ArrayList<>();
         list.add(preset(WEATHER,0));list.add(preset(TICKER,0));

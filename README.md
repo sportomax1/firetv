@@ -56,9 +56,9 @@ Disable the shortcut in Accessibility first; then uninstall K2 using Fire TV app
 The TV UI is `app/src/main/assets/index.html`, streaming app detection is `app/src/main/assets/streaming.js`, Android discovery and launches are in `MainActivity.java`, and the optional shortcut is in `HomeDoublePressService.java`. Rebuild after editing these files.
 
 
-## K2 Overlay v0.3 — simple Fire TV settings
+## K2 Overlay v0.4 — on-demand sports scores
 
-One APK, package `com.k2.firetvoverlay`. The existing `com.k2.firetvlauncher` launcher and double-Home service are unchanged. After installation, open **K2 Overlay** from Your Apps & Channels (or use ADB to open settings). It includes a D-pad-friendly native settings screen, a single foreground scheduler, and independently configured overlay profiles. The computer is not needed for subsequent automatic displays.
+One APK, package `com.k2.firetvoverlay`. The existing `com.k2.firetvlauncher` launcher and double-Home service are unchanged. After installation, **K2 Scores** requests the sports ticker; **K2 Overlay Settings** is the full configuration screen (or use ADB to open settings explicitly). It includes a D-pad-friendly native settings screen, a single foreground scheduler, and independently configured overlay profiles. The computer is not needed for subsequent automatic displays.
 
 ### Ready-to-use defaults
 
@@ -100,6 +100,31 @@ if ($LASTEXITCODE -ne 0) { throw "Install failed" }
 ```
 
 The APK is also built by the existing **Build Fire TV APK** workflow, artifact `K2-Fire-TV-Overlay-debug` (when the run succeeds). Local Gradle builds preserve the previously installed debug signing key.
+
+### Voice activation (experimental, no cloud or Alexa skill needed)
+
+1. Update the existing overlay APK in place (same signing key); retain display-over-apps permission. Open **K2 Overlay Settings** once to choose leagues and confirm the sports preview works. On Fire TV firmware that exposes just one tile per package, use the explicit settings command below.
+2. Start streaming a video, then hold the Alexa microphone button and say **"Open K2 Scores"**. Release the microphone button. If Alexa resolves the installed app and launches its main activity, the sports ticker is requested immediately. The launcher finishes without drawing a full-screen UI; Fire OS or the streaming app may still pause playback, switch tasks or suppress the overlay.
+3. The request uses the first saved sports ticker (including custom leagues, placement, filters and duration) even if the automatic master switch, active days or quiet hours would normally prevent a scheduled display. If no sports ticker exists, a temporary default NFL ticker is used. No automatic settings are changed. The ticker dismisses using its existing preview timing.
+4. If Alexa returns unrelated sports results, an Appstore search or cannot find the app, test a normal app tile launch and the explicit ADB launch from a playing video. Alexa uses Amazon's global voice service; sideloaded APK name discovery and routing are **not guaranteed**. The native app does not receive raw Alexa phrases. No cloud skill is installed or required for this experiment.
+
+```powershell
+# Existing $adb and $tv from setup above:
+# Confirm Android resolves the app name to the headless scores entry point:
+& $adb -s $tv shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p com.k2.firetvoverlay
+# Run during video playback to isolate native behavior from Alexa discovery:
+& $adb -s $tv shell am start -W -n com.k2.firetvoverlay/.ScoresLaunchActivity
+# Direct settings access (always available via ADB):
+& $adb -s $tv shell am start -n com.k2.firetvoverlay/.SettingsActivity
+# Alternative manual request without launching any activity:
+& $adb -s $tv shell am broadcast -a com.k2.firetvoverlay.SHOW_SCORES -n com.k2.firetvoverlay/.OverlayReceiver
+# Watch for "Scores launcher invoked", "Manual scores requested", and "Overlay shown":
+& $adb -s $tv logcat -s K2Overlay:I
+```
+
+Expected: the scores ticker overlays playback, later dismisses itself, and retains the previous automatic enable setting; repeat with automatic overlays off, no current games, and permission denied (settings should open). The activity is non-visual and uses the existing non-focusable overlay service. Confirm playback, repeated launches, weather schedules and the separate settings tile on the real device. ADB control remains permission-protected. Existing Home shortcuts and the standalone remote console are untouched.
+
+Amazon documents [voice app launching for integrated video apps](https://developer.amazon.com/docs/fire-tv/voice-enable-your-app-and-content) and [sideloaded app launching](https://developer.amazon.com/docs/fire-tv/installing-and-running-your-app), but not guaranteed voice launch of arbitrary sideloaded utilities. Its [search documentation](https://developer.amazon.com/docs/fire-tv/implementing-search) notes general voice skills do not directly control native Fire TV apps. If direct launch fails, a separate authenticated cloud relay could be evaluated (skill → server → opt-in device client); that is not implemented here.
 
 ### Manual controls and diagnostics
 
